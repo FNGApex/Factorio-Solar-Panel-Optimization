@@ -262,11 +262,17 @@ def solve(config, model, handles, *, workers=None, seconds=None, log=None,
     )
     panels = chosen(handles["panels"])
     accumulators = chosen(handles["accumulators"])
+    # In a joint solve the network is part of the solution, not part of the
+    # input, so read it back out of the model like any other placement.
+    substation_roots = (chosen(handles["substation_vars"])
+                        if handles.get("joint") else handles["substations"])
+    pole_roots = (chosen(handles["pole_vars"])
+                  if handles.get("joint") else handles["medium_poles"])
     used = (
         len(panels) * config.solar.size**2
         + len(accumulators) * config.accumulator.size**2
-        + len(handles["substations"]) * config.substation.size**2
-        + len(handles["medium_poles"]) * config.medium_pole.size**2
+        + len(substation_roots) * config.substation.size**2
+        + len(pole_roots) * config.medium_pole.size**2
         + len(handles["roboports"]) * config.roboport.size**2
     )
     return Solution(
@@ -274,11 +280,171 @@ def solve(config, model, handles, *, workers=None, seconds=None, log=None,
         power_kw=Fraction(solver.value(handles["scaled_power"]), handles["scale"]),
         panels=panels,
         accumulators=accumulators,
-        substations=handles["substations"],
-        medium_poles=handles["medium_poles"],
+        substations=substation_roots,
+        medium_poles=pole_roots,
         roboports=handles["roboports"],
         wall_time_s=solver.wall_time,
         proven_optimal=status == cp_model.OPTIMAL,
         covered_tiles=used,
         total_tiles=handles["torus"].area,
     )
+
+
+# ---------------------------------------------------------------------------
+# joint model: the network is searched, not given
+# ---------------------------------------------------------------------------
+
+
+def build_joint(
+    config,
+    *,
+    substations: int = 0,
+    medium_poles: int = 0,
+    exact_cover: bool = False,
+    fix_panels: int | None = None,
+    fix_accumulators: int | None = None,
+    self_contained: bool = True,
+):
+    """Place the network and pack the tile in one model.
+
+    ``build_stage_b`` takes the electric network as given, which makes the
+    result conditional on whichever network Stage A happened to pick. A
+    minimum cover is not unique: the packing may exist under a cover the
+    lexicographic tie-break never returns. Here the distributor positions are
+    variables like any other placement, so the solver is free to move a pole
+    two tiles sideways if that is what lets the last panel fit.
+
+    Counts are fixed rather than minimised, because network tiles are only
+    worth spending when they buy a building elsewhere: the question is always
+    "does THIS budget pack?", not "what is the cheapest network".
+    """
+    torus = Torus(config.rows, config.cols, config.periodic)
+    # Supply windows wrap only when the tile is allowed to lean on its own
+    # copies. ``self_contained`` is the standalone rule the roboport runs use:
+    # every tile powered without a neighbour present.
+    supply = Torus(config.rows, config.cols,
+                   periodic=config.periodic and not self_contained)
+    area = torus.area
+
+    reserved = np.zeros(area, dtype=bool)
+    roboports = tuple(config.index(r, c) for r, c in config.roboport_positions)
+    for root in roboports:
+        reserved[torus.footprint(root, config.roboport.size)] = True
+
+    model = cp_model.CpModel()
+    covers: list[list] = [[] for _ in range(area)]
+    powers: list[list] = [[] for _ in range(area)]
+
+    # -- the network, as variables -----------------------------------------
+    network_vars: dict[str, dict[int, object]] = {}
+    for name, count, spec, prefix in (
+        ("substations", substations, config.substation, "S"),
+        ("medium_poles", medium_poles, config.medium_pole, "P"),
+    ):
+        bag: dict[int, object] = {}
+        if count:
+            lo, hi = spec.supply_window
+            for root in range(area):
+                tiles = torus.footprint(root, spec.size)
+                if reserved[tiles].any():
+                    continue
+                var = model.new_bool_var(f"{prefix}{root}")
+                bag[root] = var
+                for tile in tiles:
+                    covers[int(tile)].append(var)
+                for tile in supply.window(root, lo, hi):
+                    powers[int(tile)].append(var)
+            if not bag:
+                raise ValueError(
+                    f"no {spec.name} position avoids the fixed buildings"
+                )
+            model.add(sum(bag.values()) == count)
+        network_vars[name] = bag
+
+    if not any(network_vars.values()):
+        raise ValueError("a joint solve needs at least one distributor to place")
+
+    # -- the buildings ------------------------------------------------------
+    #
+    # A building is legal when at least ONE of its tiles is powered - the same
+    # rule ``_placements`` applies with a fixed network, except that here the
+    # distributors are variables, so it becomes an implication rather than a
+    # filter: choosing this placement forces some distributor that reaches it.
+    panel_vars, accumulator_vars = {}, {}
+    for bag, size, prefix in (
+        (panel_vars, config.solar.size, "s"),
+        (accumulator_vars, config.accumulator.size, "a"),
+    ):
+        for root in range(area):
+            tiles = torus.footprint(root, size)
+            if reserved[tiles].any():
+                continue
+            reachable = {}
+            for tile in tiles:
+                for var in powers[int(tile)]:
+                    reachable[var.index] = var
+            if not reachable:
+                continue
+            var = model.new_bool_var(f"{prefix}{root}")
+            bag[root] = var
+            for tile in tiles:
+                covers[int(tile)].append(var)
+            model.add_bool_or([var.negated(), *reachable.values()])
+
+    # -- one occupant per tile ---------------------------------------------
+    for tile in range(area):
+        if reserved[tile]:
+            continue
+        if not covers[tile]:
+            if exact_cover:
+                raise ValueError(
+                    f"tile {torus.coordinate(tile)} cannot be covered by any "
+                    f"building, so an exact cover is impossible"
+                )
+            continue
+        if exact_cover:
+            model.add_exactly_one(covers[tile])
+        else:
+            model.add_at_most_one(covers[tile])
+
+    panels = sum(panel_vars.values())
+    accumulators = sum(accumulator_vars.values())
+    if fix_panels is not None:
+        model.add(panels == fix_panels)
+    if fix_accumulators is not None:
+        model.add(accumulators == fix_accumulators)
+
+    panel_coeff, accumulator_coeff, scale = config.power.integer_objective
+    substitution = config.power.roboport_substitution
+    if substitution.denominator != 1:
+        raise ValueError("roboport substitution must be an integer for CP-SAT")
+    credited = accumulators + int(substitution) * len(roboports)
+
+    LOG.info("joint model: %d substations + %d medium poles searched, "
+             "%d booleans, %s tile constraints, power %s",
+             substations, medium_poles,
+             len(panel_vars) + len(accumulator_vars)
+             + sum(len(b) for b in network_vars.values()),
+             "exactly-one" if exact_cover else "at-most-one",
+             "standalone" if self_contained else "wrapping")
+
+    ceiling = panel_coeff * (area // config.solar.size**2 + 1)
+    scaled_power = model.new_int_var(0, ceiling, "scaled_power")
+    model.add(scaled_power <= panel_coeff * panels)
+    model.add(scaled_power <= accumulator_coeff * credited)
+    model.maximize(scaled_power)
+
+    return model, {
+        "torus": torus,
+        "panels": panel_vars,
+        "accumulators": accumulator_vars,
+        "substation_vars": network_vars["substations"],
+        "pole_vars": network_vars["medium_poles"],
+        "substations": (),
+        "medium_poles": (),
+        "roboports": roboports,
+        "scaled_power": scaled_power,
+        "scale": scale,
+        "blocked": reserved,
+        "joint": True,
+    }

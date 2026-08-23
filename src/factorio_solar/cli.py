@@ -120,6 +120,16 @@ def main(argv=None) -> int:
                             "into a feasibility question")
     solve.add_argument("--fix-accumulators", type=int, metavar="N",
                        help="pin the accumulator count")
+    solve.add_argument("--search-substations", type=int, metavar="N",
+                       help="search substation positions instead of taking "
+                            "them from the config; implies a joint model")
+    solve.add_argument("--search-allow-wrap", action="store_true",
+                       help="with a searched network, let supply areas wrap "
+                            "across the seam (the tile then needs a neighbour "
+                            "to be fully powered)")
+    solve.add_argument("--search-poles", type=int, metavar="N",
+                       help="search medium pole positions instead of taking "
+                            "them from the config; implies a joint model")
     solve.add_argument("--hint", type=Path, metavar="SOLUTION.JSON",
                        help="warm start from a saved solution; a smaller "
                             "solution whose grid divides this one is tiled "
@@ -244,10 +254,15 @@ def main(argv=None) -> int:
             print(text)
         return 0
 
-    try:
-        substations, poles = network_module.build(config)
-    except network_module.NetworkError as error:
-        parser.exit(2, f"network error:\n{error}\n")
+    search_subs = getattr(args, "search_substations", None)
+    search_poles = getattr(args, "search_poles", None)
+    joint = search_subs is not None or search_poles is not None
+
+    if not joint:
+        try:
+            substations, poles = network_module.build(config)
+        except network_module.NetworkError as error:
+            parser.exit(2, f"network error:\n{error}\n")
 
     from .backends import cpsat
 
@@ -256,12 +271,26 @@ def main(argv=None) -> int:
         parser.exit(2, f"backend {backend!r} is not available yet\n")
 
     try:
-        model, handles = cpsat.build_stage_b(
-            config, substations=substations, medium_poles=poles,
-            exact_cover=args.exact_cover,
-            fix_panels=getattr(args, "fix_panels", None),
-            fix_accumulators=getattr(args, "fix_accumulators", None),
-        )
+        if joint:
+            log.info("network searched jointly with the packing: "
+                     "%d substations, %d medium poles",
+                     search_subs or 0, search_poles or 0)
+            model, handles = cpsat.build_joint(
+                config,
+                substations=search_subs or 0,
+                medium_poles=search_poles or 0,
+                exact_cover=args.exact_cover,
+                fix_panels=getattr(args, "fix_panels", None),
+                fix_accumulators=getattr(args, "fix_accumulators", None),
+                self_contained=not args.search_allow_wrap,
+            )
+        else:
+            model, handles = cpsat.build_stage_b(
+                config, substations=substations, medium_poles=poles,
+                exact_cover=args.exact_cover,
+                fix_panels=getattr(args, "fix_panels", None),
+                fix_accumulators=getattr(args, "fix_accumulators", None),
+            )
     except ValueError as error:
         parser.exit(2, f"model error:\n{error}\n")
 
