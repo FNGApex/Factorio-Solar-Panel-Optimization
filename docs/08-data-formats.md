@@ -1,5 +1,12 @@
 # 8. Data formats
 
+> **Legacy.** This document describes the file formats of the original
+> HiGHS/scipy pipeline, which now lives unmaintained under
+> [`legacy/`](../legacy/README.md). The maintained package writes solutions as
+> JSON (`factorio-solar solve --output`) and blueprints through
+> `src/factorio_solar/blueprint.py`; see
+> [13-architecture.md](13-architecture.md).
+
 ## 8.1 `.sol` solution files
 
 A `.sol` file is a text file of `#` comment lines followed by indexed values:
@@ -26,11 +33,10 @@ present:
 | **Stage-A with witnesses** | 5006 | the above plus `a, b, c, d, X, q` |
 | **Stage-B / full** | 12501 | solar, accumulators, substations, roboports, poles, `z` |
 
-`utilities.read_solution_layout` auto-detects (`network_highs` had an identical
-twin, removed in the fork's cleanup — see
-[09-known-issues.md](09-known-issues.md) §9.1): `max_index >= 5006` means
-Stage-B layout (network lives in blocks 2 and 4), otherwise Stage-A (blocks 0
-and 1).
+`utilities.read_solution_layout` auto-detects the layout: `max_index >= 5006`
+means Stage-B (the network lives in blocks 2 and 4), otherwise Stage-A (blocks
+0 and 1). `network_highs` carried an identical twin of this function, removed
+in the fork's cleanup; see [09-known-issues.md](09-known-issues.md) §9.1.
 
 ### Shipped examples
 
@@ -61,9 +67,9 @@ parses the coordinates out of the comments:
 # Medium poles = ((4, 4), (4, 28), ... )
 ```
 
-Note the consequence: `load_solution` on a seed file raises
-`ValueError: … contains no indexed x values`. That is expected — seeds are a
-different, header-only dialect.
+`load_solution` on a seed file therefore raises
+`ValueError: … contains no indexed x values`. Seeds are a separate,
+header-only dialect.
 
 ### Headers written by `write_binary_solution`
 
@@ -82,7 +88,7 @@ x[0] 0
 ... 5006 lines ...
 ```
 
-Writing is validated end-to-end: `layout_to_binary_solution` → color witnesses
+Writing is validated end to end: `layout_to_binary_solution` → color witnesses
 → `validate_binary_roundtrip` (decode, re-encode, compare, re-diagnose) →
 atomic replace. A malformed layout raises rather than being written.
 
@@ -91,7 +97,10 @@ atomic replace. A malformed layout raises rather than being written.
 
 ## 8.2 Factorio blueprint strings
 
-`legacy/support/blueprints.py`, both directions.
+`legacy/support/blueprints.py`, both directions. The maintained package has an
+independent implementation in `src/factorio_solar/blueprint.py` that also emits
+quality tags and a different version stamp (`DEFAULT_VERSION =
+562949956501504`).
 
 **Decode** (`factorio_blueprint_to_coordinates`): strip, require a leading
 `"0"` (the version byte), base64-decode the rest, zlib-decompress, parse JSON,
@@ -121,17 +130,17 @@ connection). Roboports get an empty `request_filters` section. Icons are
 solar/accumulator/roboport/substation. Version stamp is
 `562949958402048`. The result is `"0" + base64(zlib(json))`.
 
-Two caveats: the wire list is Euclidean on *centers* without wrapping, so
-blueprint wires reflect one flat copy of the tile rather than the torus; and
-the encoder does not check that the wire graph is connected — it just reports
-what is in range.
+Two caveats. The wire list is Euclidean on centers without wrapping, so
+blueprint wires reflect one flat copy of the tile rather than the torus. The
+encoder does not check that the wire graph is connected; it reports what is in
+range.
 
 ## 8.3 Coordinate conventions
 
 - `k → (i, j) = divmod(k, grid)`; `(i, j) → k = i*grid + j`
   (`utilities.index_grid`, `network_highs.index_coordinate`).
-- `i` is used as the first plot axis (`x` in matplotlib calls), so plots are
-  transposed relative to a naive "row = y" reading. Consistent within the repo.
+- `i` is the first plot axis (`x` in matplotlib calls), so plots are transposed
+  relative to a "row = y" reading. The convention is consistent throughout.
 - A building's index is its **lowest-index (lower-left) tile**, never its
   center.
 - Medium pole color: `2*(i % 2) + (j % 2)`, i.e. `0..3`.
@@ -146,7 +155,7 @@ nearest_basin_distance, is_pareto, is_basin_representative,
 geometry_signature, substations, medium_poles, source, solution_path
 ```
 
-`substations` / `medium_poles` are Python tuple literals, re-read with
+`substations` and `medium_poles` are Python tuple literals, re-read with
 `ast.literal_eval` on resume, which is why the file doubles as the archive.
 `phase` is `rescored_seed` for the initial pass and
 `mixed_discovery_pareto` thereafter. `geometry_signature` is the
@@ -168,9 +177,9 @@ its eight neighboring copies (`add_structure_periodic` shifts by
 | roboport | `(0.60, 0.10, 0.30)` |
 | medium pole | `(1.00, 0.70, 0.30)` |
 
-`plot_electric=True` additionally draws the 18x18 and 7x7 supply areas as pale
-squares by shifting the anchors back by 8 and 3 tiles respectively. The
-non-periodic `plot_solar_array` was the older single-cell version; it called
-`add_structure` with fewer arguments than it required and would have raised a
-`TypeError` if invoked, so it was removed in the fork's cleanup (see
-[09-known-issues.md](09-known-issues.md) §9.7). Use the periodic one.
+`plot_electric=True` also draws the 18x18 and 7x7 supply areas as pale squares
+by shifting the anchors back by 8 and 3 tiles respectively. The non-periodic
+`plot_solar_array` was the older single-cell version; it called `add_structure`
+with fewer arguments than required and would have raised `TypeError` on any
+call, so the fork removed it (see
+[09-known-issues.md](09-known-issues.md) §9.7).

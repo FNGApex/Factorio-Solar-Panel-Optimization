@@ -1,19 +1,19 @@
 # 6. `legacy/coverage_objectives.py` — Stage-A network constructors
 
-> **Legacy.** This document describes the *original* HiGHS/scipy pipeline, which
+> **Legacy.** This document describes the original HiGHS/scipy pipeline, which
 > now lives unmaintained under [`legacy/`](../legacy/README.md) and is kept for
 > provenance only. Its scripts must be run from inside `legacy/` because their
 > imports are relative to that directory. The maintained solver is the
 > config-driven package in `src/factorio_solar/` — see
 > [13-architecture.md](13-architecture.md).
 >
-> Section 6.2 and the `..._mae`, `..._min_damage`, `..._fixed_medium_corners_*`,
-> `..._medium_corners_5_10`, `..._medium_side_cross_5_10`, `..._tileable_simple`
-> and `..._full_100` variants were **removed** as provably unreachable during the
-> fork's cleanup. Only
+> Every constructor documented here except §6.5 was removed as provably
+> unreachable during the fork's cleanup: §6.2, §6.3, §6.4 and §6.6 through §6.9.
+> Only
 > `construct_network_floor_coverage_system_tileable_fixed_corners_color_obstacle`
-> survives, because `legacy/solve_system_highs_stage_A.py` calls it.
->
+> survives, because `legacy/solve_system_highs_stage_A.py` calls it. The
+> removed sections are recorded here as history and are recoverable from git.
+> The `MEDIUM_COLOR_PATTERNS_*` tables (§6.0) were kept: they are data.
 
 Stage A asks: **where do the substations and medium poles go**, so that
 
@@ -39,8 +39,9 @@ MEDIUM_COLOR_PATTERNS_14 = [
 ```
 
 `MEDIUM_COLOR_PATTERNS_10` (30 entries) is the one that matters for the 5+10
-target. These tables are imported by `legacy/objectives.py` for its color-target A+B
-variant.
+target. The tables were consumed by the color-target A+B variant in
+`legacy/objectives.py`, which has since been removed; they remain in
+`legacy/coverage_objectives.py` as data.
 
 ## 6.1 The 5x5 floor-coverage argument
 
@@ -56,16 +57,15 @@ M_med = clip(C5 @ E_med.T, 0, 1)
 # for each k:  sum_j M_sub[k,j]*sub_j + sum_j M_med[k,j]*med_j >= 1
 ```
 
-5x5 is the smallest window guaranteed to contain any legally-placed 3x3 panel
-or 2x2 accumulator regardless of alignment, so satisfying this makes the
-Stage-B packing problem *not obviously infeasible* anywhere. It is a necessary
-condition, not a sufficient one — which is exactly why Stage B still has to be
-solved afterwards.
+5x5 is the smallest window guaranteed to contain any legally placed 3x3 panel
+or 2x2 accumulator regardless of alignment, so satisfying it leaves the Stage-B
+packing problem not obviously infeasible anywhere. The condition is necessary,
+not sufficient, which is why Stage B still has to be solved afterwards.
 
-## 6.2 `construct_network_floor_coverage_system_tileable_free_root_color_full(...)` ⭐
+## 6.2 `construct_network_floor_coverage_system_tileable_free_root_color_full(...)` — removed
 
-The most general Stage-A model; everything else is a specialization of it.
-Signature highlights:
+The most general Stage-A model; every other constructor here was a
+specialization of it. Signature highlights:
 
 | Argument | Default | Effect |
 | --- | --- | --- |
@@ -94,18 +94,18 @@ connectivity families.
 
 Objective: `c[0:dd] = 1`, `c[dd:2*dd] = 0.25 * medium_weight`.
 
-The **obstacle spacing** option deserves a note: it is a packing constraint
-applied to the network alone. Each pole gets a virtual `(2R+1)x(2R+1)`
-footprint and each tile may be claimed by at most one substation footprint or
-one inflated pole footprint. With `R = 4` this forbids two poles within a 9x9
-window of each other, which empirically produces networks whose leftover floor
-is easier to pack — a heuristic tightening, not a physical rule.
+The **obstacle spacing** option is a packing constraint applied to the network
+alone. Each pole gets a virtual `(2R+1)x(2R+1)` footprint and each tile may be
+claimed by at most one substation footprint or one inflated pole footprint.
+With `R = 4` this forbids two poles within a 9x9 window of each other, which
+empirically produces networks whose leftover floor is easier to pack. It is a
+heuristic tightening, not a physical rule.
 
 The **roboport clearance** row is a single aggregated `<= 0` constraint over
 every substation whose 2x2 touches a central tile plus the poles on those
 tiles, so the central 4x4 stays physically empty.
 
-## 6.3 `..._free_root_color_min_damage(...)`
+## 6.3 `..._free_root_color_min_damage(...)` — removed
 
 Exact counts (`exact_substation_count`, `exact_medium_poles`) make the size
 objective constant, so it is replaced by a **damage** objective: one
@@ -119,7 +119,7 @@ and positive objective coefficients they still land on exact 0/1 values, which
 avoids adding `2*dd` integer columns. Returns a CSR matrix. Also adds optional
 forbidden gaps around the roboport for poles and substation footprints.
 
-## 6.4 `..._free_root_color_mae(...)`
+## 6.4 `..._free_root_color_mae(...)` — removed
 
 Same skeleton, but the objective is a **learned location score**:
 
@@ -128,19 +128,19 @@ maximize  sum(sub_scores[k]*sub_k) + sum(med_scores[k]*med_k)
         + sum(interaction_scores[q] * network[i_q] * network[j_q])
 ```
 
-Products are linearized with continuous **McCormick** auxiliaries — exact at
-0/1 endpoints, so no extra integers. The caller supplies the fitted scores;
-nothing in this repo fits them, so this constructor is a hook for an external
-surrogate model.
+Products are linearized with continuous McCormick auxiliaries, exact at 0/1
+endpoints, so no extra integers. The caller supplied the fitted scores; nothing
+in the repository fits them, so this was a hook for an external surrogate
+model.
 
-## 6.5 `..._fixed_corners_color_obstacle(...)` ⭐ (the one the tutorial uses)
+## 6.5 `..._fixed_corners_color_obstacle(...)` — surviving
 
-Called by `legacy/solve_system_highs_stage_A.py`.
+Called by `legacy/solve_system_highs_stage_A.py`. The only Stage-A constructor
+left in `legacy/coverage_objectives.py`.
 
-Deliberately the simplest useful model: three fixed corner substations, the
-lower-left one as the fixed connectivity root, **no root selectors and no
-prefix variables**. Variables are just `2*dd` binaries plus six optional color
-witnesses.
+The simplest useful model: three fixed corner substations, the lower-left one
+as the fixed connectivity root, no root selectors and no prefix variables.
+Variables are `2*dd` binaries plus six optional color witnesses.
 
 | Argument | Default in file | Value passed by the runner |
 | --- | --- | --- |
@@ -153,18 +153,18 @@ witnesses.
 | `medium_pole_obstacle_radius` | 4 | default |
 | `use_central_4x4_restriction` | False | False |
 
-Note `solar_total=199`, not 198 — Stage A is allowed to plan for one more
-panel than the record layout actually contains, keeping the color equations
-from over-constraining the network.
+`solar_total` is 199, not 198: Stage A plans for one more panel than the record
+layout contains, which keeps the color equations from over-constraining the
+network.
 
-## 6.6 `..._fixed_medium_corners_color_obstacle(...)`
+## 6.6 `..._fixed_medium_corners_color_obstacle(...)` — removed
 
-Same, but tileability comes from three fixed **medium poles** at `(4,4)`,
-`(4,g-5)`, `(g-5,4)` (wrapped distance 9 = medium wire range), one of which is
-the connectivity root. `fixed_medium_poles` and `root_medium_pole` let you
-supply another seam pattern. All five substations stay free.
+Same, but tileability came from three fixed medium poles at `(4,4)`, `(4,g-5)`,
+`(g-5,4)` (wrapped distance 9 = medium wire range), one of which is the
+connectivity root. `fixed_medium_poles` and `root_medium_pole` accepted another
+seam pattern. All five substations stayed free.
 
-## 6.7 The exact 5+10 presets
+## 6.7 The exact 5+10 presets — removed
 
 - `..._tileable_medium_corners_5_10(grid)` — exactly 5 substations and 10
   poles, three corner poles fixed, first fixed pole as root.
@@ -172,15 +172,15 @@ supply another seam pattern. All five substations stay free.
   `(4,c)`, `(g-5,c)`, `(c,4)`, `(c,g-5)` forming a cross; opposite poles are
   wrapped-distance 9 apart. Top pole is the root.
 
-These are the two seam topologies the author tried when hunting the 8316 tile
-with a pure MILP, before switching to the staged search.
+These are the two seam topologies tried when hunting the 8316 tile with a pure
+MILP, before the switch to the staged search.
 
-## 6.8 `..._tileable_simple(grid, max_medium_poles=inf, medium_weight=1.0)`
+## 6.8 `..._tileable_simple(grid, max_medium_poles=inf, medium_weight=1.0)` — removed
 
-Thin wrapper on 6.2 with every experimental option off and
-`use_corner_substations=True`. The clean baseline.
+A thin wrapper on 6.2 with every experimental option off and
+`use_corner_substations=True`. The baseline model.
 
-## 6.9 `..._free_root_color_full_100(grid, ...)`
+## 6.9 `..._free_root_color_full_100(grid, ...)` — removed
 
 The 100x100 variant. Root selectors span the full `2*dd:3*dd` block, the
 color-balance block leaves the panel count free (bounded by

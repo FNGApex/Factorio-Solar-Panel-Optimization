@@ -4,8 +4,8 @@ extends = "../game_data.toml"
 
 [run]
 name = "normal_50"
-# The original constants are inherited from the pre-quality codebase and are
-# still being confirmed against sources; see docs/11-legendary-data.md.
+# Every normal-quality constant this run needs carries a source in
+# game_data.toml, so unverified data is refused; see docs/11-legendary-data.md.
 allow_unverified = false
 
 [grid]

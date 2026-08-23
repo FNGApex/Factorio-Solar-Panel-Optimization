@@ -1,15 +1,15 @@
 # 7. The staged search (`legacy/staged_solver_highs.py` + `legacy/staged_core/`)
 
-> **Legacy.** This document describes the *original* HiGHS/scipy pipeline, which
+> **Legacy.** This document describes the original HiGHS/scipy pipeline, which
 > now lives unmaintained under [`legacy/`](../legacy/README.md) and is kept for
 > provenance only. Its scripts must be run from inside `legacy/` because their
 > imports are relative to that directory. The maintained solver is the
 > config-driven package in `src/factorio_solar/` — see
 > [13-architecture.md](13-architecture.md).
 
-This is the machinery that found the 8316 kW permanent-roboport tile. It gives
-up on solving the A+B MILP monolithically and instead runs a **population
-search over networks**, where each network is scored by two cheap LPs.
+This is the machinery that found the 8316 kW permanent-roboport tile. Instead
+of solving the A+B MILP monolithically it runs a population search over
+networks, scoring each network with two cheap LPs.
 
 Module docstring, verbatim:
 
@@ -54,16 +54,14 @@ supply masks, floor-coverage masks per index). `diagnose(layout)` returns an
 
 Two documented semantic corrections live here:
 
-- The roboport needs *one* powered tile, not all sixteen. Older runs required
-  all 16 and are therefore over-constrained; `MODEL_SEMANTICS_VERSION = 2`
-  and `progress_matches_model_semantics()` exist to stop you resuming a v1 run
-  under v2 rules.
-- Wire ranges use **physical building centers**. Internally coordinates are
-  *doubled* so the half-tile pole offset becomes an integer:
-  `_doubled_center` returns `2*row + 2` for substations and `2*row + 1` for
-  poles, and the range test uses `36` (sub↔sub) or `18` (anything else) in
-  doubled units — i.e. 18 and 9 real tiles. `--legacy-binary-wire-offsets`
-  reproduces the historical reversed convention for audits.
+- The roboport needs one powered tile, not all sixteen. Older runs required
+  all 16 and are therefore over-constrained. `MODEL_SEMANTICS_VERSION = 2` and
+  `progress_matches_model_semantics()` block resuming a v1 run under v2 rules.
+- Wire ranges use physical building centers. Coordinates are doubled
+  internally so the half-tile pole offset becomes an integer: `_doubled_center`
+  returns `2*row + 2` for substations and `2*row + 1` for poles, and the range
+  test uses `36` (sub↔sub) or `18` (anything else) in doubled units, i.e. 18
+  and 9 real tiles.
 
 ### The periodicity certificate
 
@@ -73,9 +71,9 @@ edge carries the cell shift `(dr, dc) ∈ {-1,0,1}²` of the copy it reaches
 (`pair_edge` returns that shift, `_wrapped_component` derives it). Then:
 
 - `quotient_components` — components of the quotient graph.
-- `cell_components` — components using only zero-shift edges, i.e. is the
-  network connected *within a single copy*? Required unless
-  `--periodic-only-connectivity`.
+- `cell_components` — components using only zero-shift edges: whether the
+  network is connected within a single copy. Required unless the oracle is
+  constructed with `periodic_only_connectivity=True`.
 - `winding_rank`, `lattice_index` — assign each node a potential by spanning
   tree, read off the winding vector of every non-tree edge, and compute the
   gcd of the 2x2 determinants of those windings (`_winding_lattice`).
@@ -84,11 +82,10 @@ edge carries the cell shift `(dr, dc) ∈ {-1,0,1}²` of the copy it reaches
 exact_periodic = quotient_components == 1 and winding_rank == 2 and lattice_index == 1
 ```
 
-Rank 2 with index 1 means the windings generate all of ℤ², i.e. the infinite
-tiling is one single connected electric network — not two interleaved grids,
-not a set of disconnected diagonal stripes. This is the property that fixed
-corner substations bought cheaply in the MILP and that a free layout must
-prove.
+Rank 2 with index 1 means the windings generate all of ℤ²: the infinite tiling
+is one connected electric network, not two interleaved grids and not a set of
+disconnected diagonal stripes. This is the property that fixed corner
+substations bought cheaply in the MILP and that a free layout must prove.
 
 `OracleResult.damage` collapses all the counters into a scalar with large
 hand-tuned weights (physical conflicts 5000, duplicates 10000, lattice damage
@@ -103,7 +100,7 @@ diversity.
 ## 7.3 The two scores
 
 Both are warm-started HiGHS models in
-[`legacy/staged_core/highs_evaluators.py`](../staged_core/highs_evaluators.py), each
+[`legacy/staged_core/highs_evaluators.py`](../legacy/staged_core/highs_evaluators.py), each
 thread holding its own instance via `threading.local`.
 
 **Stage-B bound** — `ExactStageBLPHighs`. Builds
@@ -135,13 +132,12 @@ binary columns and upper bounds zeroing out ineligible roots. It runs *only*
 for penalty-zero layouts. If it returns a solution, that is a genuine 198+168
 exact cover and the run has hit 8316.
 
-`legacy/staged_core/target_highs.py` used to contain the Gurobi-era twins of these
-three classes (`TargetDefectLP`, `ParallelTargetEvaluator`, `ExactTargetPacking`).
-They were dead code and were removed in the fork's cleanup (see
-[09-known-issues.md](09-known-issues.md) §9.1). They are worth knowing about
-because they document the earlier *defect* formulation, which added explicit ±
-slack columns per tile instead of pricing ineligible roots; recover them from
-git history if you want the details.
+`legacy/staged_core/target_highs.py` once contained the Gurobi-era twins of
+these three classes (`TargetDefectLP`, `ParallelTargetEvaluator`,
+`ExactTargetPacking`). They were dead code and the fork removed them (see
+[09-known-issues.md](09-known-issues.md) §9.1). They implemented the earlier
+defect formulation, which added explicit ± slack columns per tile instead of
+pricing ineligible roots, and are recoverable from git history.
 
 ## 7.4 The move engine
 
@@ -164,8 +160,8 @@ Two layers, both in `legacy/staged_core`.
 Every candidate is filtered through `oracle.diagnose(...).feasible` before it
 is kept (`add_feasible`).
 
-**Destroy/repair** (`network_highs.CoordinateDestroyRepair`), the ~900-line
-core of the search, fills the remaining quota. It destroys part of a layout
+**Destroy/repair** (`network_highs.CoordinateDestroyRepair`), the bulk of
+`network_highs.py`, fills the remaining quota. It destroys part of a layout
 and rebuilds it greedily under the oracle, guided by:
 
 - *color compatibility* — retained poles restrict which color patterns can
@@ -179,17 +175,20 @@ and rebuilds it greedily under the oracle, guided by:
   successive exactly-feasible skew states; `_shallow_snake_candidate` rebuilds
   a segment into a zig-zag; `_balanced_skew_pair_candidates` moves poles in
   pairs that preserve color counts exactly;
-- *simulated-annealing-ish acceptance* (`repair_temperature=250`,
-  `repair_steps=28`, `construction_noise=35`).
+- *annealing-style acceptance* (`repair_temperature=250`, `repair_steps=28`,
+  `construction_noise=35`).
+
+  These defaults live in `target_highs.py`, in the argument namespace handed to
+  the repair constructor.
 
 `discovery=True` widens the destroy set (`discovery_min_changes=4` …
 `discovery_max_changes=9`) for basin hopping; `discovery=False` does local
 improvement (`local_destroy=3`).
 
 `target_highs.expanded_parent_candidates_process` is the multiprocessing entry
-point: each worker builds its own `FreePeriodicOracle` once
-(`_PROCESS_ORACLE`) and returns feasible proposals for one parent. It accepts
-6-, 7- or 8-element task tuples for backward compatibility.
+point: each worker builds its own `FreePeriodicOracle` once (`_PROCESS_ORACLE`)
+and returns feasible proposals for one parent. It accepts 6-, 7- and 8-element
+task tuples for backward compatibility.
 
 ## 7.5 The generation loop
 
@@ -261,7 +260,7 @@ Under `--output` (default `results/staged_highs_<timestamp>/`):
 | `targets/*_stage_a.sol`, `targets/*_stage_b.sol` | the payoff files |
 | `target_8316_stage_a.sol`, `target_8316_stage_b.sol` | highest-bound exact target so far |
 
-All JSON/CSV writes go through `_atomic_json` / `_atomic_csv` (temp file +
-`os.replace`), and `.sol` writes through `_replace_with_retry`, which survives
-transient filesystem locks — the search is designed to be Ctrl-C'd at any
-moment and resumed.
+All JSON and CSV writes go through `_atomic_json` / `_atomic_csv` (temp file
+plus `os.replace`), and `.sol` writes through `_replace_with_retry`, which
+survives transient filesystem locks. The search is designed to be interrupted
+at any moment and resumed.

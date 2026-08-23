@@ -123,6 +123,15 @@ def main(argv=None) -> int:
     solve.add_argument("--search-substations", type=int, metavar="N",
                        help="search substation positions instead of taking "
                             "them from the config; implies a joint model")
+    solve.add_argument("--colour-cuts", action="store_true",
+                       help="add the colour-balance equations as redundant "
+                            "constraints; they cannot refute a target on "
+                            "their own but prune anchor parities")
+    solve.add_argument("--relax-network", action="store_true",
+                       help="drop the network and the power rule entirely: "
+                            "asks only whether the counts physically fit "
+                            "around the roboport. A relaxation - INFEASIBLE "
+                            "here rules the target out for every network")
     solve.add_argument("--search-allow-wrap", action="store_true",
                        help="with a searched network, let supply areas wrap "
                             "across the seam (the tile then needs a neighbour "
@@ -257,8 +266,14 @@ def main(argv=None) -> int:
     search_subs = getattr(args, "search_substations", None)
     search_poles = getattr(args, "search_poles", None)
     joint = search_subs is not None or search_poles is not None
+    relax = getattr(args, "relax_network", False)
+    if relax and joint:
+        parser.exit(2, "--relax-network and --search-* are mutually exclusive\n")
 
-    if not joint:
+    if relax:
+        substations, poles = (), ()
+        log.info("network and power rule relaxed: bare packing question")
+    elif not joint:
         try:
             substations, poles = network_module.build(config)
         except network_module.NetworkError as error:
@@ -290,6 +305,8 @@ def main(argv=None) -> int:
                 exact_cover=args.exact_cover,
                 fix_panels=getattr(args, "fix_panels", None),
                 fix_accumulators=getattr(args, "fix_accumulators", None),
+                require_power=not relax,
+                colour_cuts=getattr(args, "colour_cuts", False),
             )
     except ValueError as error:
         parser.exit(2, f"model error:\n{error}\n")

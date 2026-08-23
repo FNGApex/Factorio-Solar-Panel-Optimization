@@ -1,6 +1,6 @@
 ---
 name: factorio-solar
-description: Run, extend or validate the config-driven Factorio solar tile optimizer. Use when asked to solve a tile, add a quality tier or planet, change the grid or network, add a solver backend, or confirm game data. Covers the TOML config contract, the CP-SAT backend and the verification rules.
+description: Run, extend or validate the config-driven Factorio solar tile optimizer. Use when asked to solve a tile, add a quality tier or planet, change the grid or network, search a network jointly with the packing, add a solver backend, or confirm game data. Covers the TOML config contract, the CP-SAT models and the verification rules.
 ---
 
 # Factorio solar tile optimizer
@@ -14,15 +14,20 @@ for any quality mix, driven entirely by TOML.
    exactly 50x50 tiles at every quality, and roboport networks join when those
    areas touch, so only a 50x50 tile with one central roboport tiles into a
    single continuous logistic network. `constraints.roboport_logistics = true`
-   enforces it; other sizes exist in `config/runs/` only as reference points.
+   enforces it — it accepts any whole multiple of 50 with one centred roboport
+   per cell. Other sizes exist in `config/runs/` only as reference points.
 1. **Never hardcode a game constant.** Every number lives in
-   `config/game_data.toml` with a `source` URL and a `quote`. Code reads it.
+   `config/game_data.toml`. Code reads it. (`tools/tradeoff_chart.py` still
+   transcribes `alpha = 105` and the accumulator arithmetic — it is wrong to
+   copy that pattern, and the fix has a working template in
+   `tools/substation_tradeoff.py`, which loads the config.)
 2. **Never add an unsourced number.** New values start `verified = false`.
    The loader refuses them unless the run sets `allow_unverified = true`, and
    `tests/test_config.py::test_shipped_game_data_is_fully_verified` fails if a
    shipped run depends on one. Confirm against wiki.factorio.com,
    lua-api.factorio.com or github.com/wube/factorio-data, then flip the flag
-   and fill in `source`/`quote`.
+   and fill in `source`/`quote`. Bare scalars already in the file (entity
+   footprints, `[quality.level]`) are human verified.
 3. **Keep power arithmetic exact.** `PowerModel` uses `fractions.Fraction`
    throughout so CP-SAT gets an exact integer objective. Do not introduce
    floats into the ratio or objective path.
@@ -35,24 +40,53 @@ for any quality mix, driven entirely by TOML.
 uv run factorio-solar config config/runs/legendary_50.toml    # validate + show derived model
 uv run factorio-solar solve  config/runs/legendary_50.toml --blueprint -v
 uv run factorio-solar solve  config/runs/legendary_50.toml \
-    --seconds 300 --workers 28 -v --log-file results/run.log --output results/run.json
+    --seconds 300 --workers 32 -v --log-file results/run.log --output results/run.json
 # blueprint from an already-saved solution, no re-solve
 uv run factorio-solar blueprint config/runs/legendary_50.toml results/run.json \
     --output results/run.txt
 uv run factorio-solar sweep --dry-run -v          # validate every planet x preset
-uv run factorio-solar sweep --seconds 900 --workers 28 -v
 uv run pytest -q
 ```
 
-`solve --output` now embeds the blueprint string in the JSON under
-`"blueprint"`, and `solve --blueprint` prints it. The separate `blueprint`
-subcommand exists so a long solve never has to be repeated just to get one.
-Blueprints carry absolute snap-to-grid at the tile pitch; entities whose
-footprint wraps the torus seam are emitted outside the snap box on purpose,
-because the tiles they occupy belong to the neighbouring copy.
+Set `--workers` to the host's core count. Override any run setting without
+editing files: `--set solver.workers=8`. (`--set grid.rows=36` is rejected by
+the roboport-logistics constraint.)
 
-Override any run setting without editing files: `--set solver.workers=8`.
-(`--set grid.rows=36` is rejected by the roboport-logistics constraint.)
+`solve --output` embeds the blueprint string in the JSON under `"blueprint"`,
+and `solve --blueprint` prints it. The separate `blueprint` subcommand exists
+so a long solve never has to be repeated just to get one. Blueprints carry
+absolute snap-to-grid at the tile pitch; entities whose footprint wraps the
+torus seam are emitted outside the snap box on purpose, because the tiles they
+occupy belong to the neighbouring copy.
+
+## Asking the right question
+
+| flag | question it turns the solve into |
+| --- | --- |
+| *(none)* | maximise power for the config's network |
+| `--fix-panels N --fix-accumulators N` | feasibility: does *this* build pack? |
+| `--hint SOLUTION.JSON` | start from a known solution and try to improve it |
+| `--search-poles N` / `--search-substations N` | place the network as variables (joint model) |
+| `--search-allow-wrap` | joint model may lean on periodic copies for power |
+| `--relax-network` | drop the network and the power rule entirely |
+| `--exact-cover` | require every tile used |
+| `--colour-cuts` | add the colour balance equations as redundant constraints |
+
+`--relax-network` and `--search-*` are mutually exclusive.
+
+**Try a relaxation before a hard search.** "Does it pack at all, ignoring the
+network?" settled in 350 s what pinned-count searches had failed to answer in
+hours. INFEASIBLE on a relaxation rules the target out for every network;
+FEASIBLE proves the packing is not the obstacle and localises the difficulty.
+
+**Pinned counts give no partial credit.** With both counts fixed the solver
+emits nothing until a complete solution lands, so silence is not evidence —
+not of difficulty, not of infeasibility. Do not read a quiet log as a result.
+
+**Warm starts work when the hint solves the same model.** Reloading the
+238-panel tile reaches 24 990 kW in 0.2 s instead of rediscovering it. Do not
+hint a complete assignment into a *different* model: the 100x100 spent 18
+minutes on hint repair for zero incumbents.
 
 ### Verbosity
 
@@ -75,9 +109,54 @@ optimal. Under ~0.5% gap, more time buys certainty rather than power.
 | `config/runs/*.toml` | one file per run: grid, qualities, network, solver |
 | `src/factorio_solar/config.py` | load, validate, derive exact power model |
 | `src/factorio_solar/geometry.py` | torus windows, footprints, supply masks |
-| `src/factorio_solar/network.py` | build the network (lattice or explicit) |
-| `src/factorio_solar/backends/cpsat.py` | CP-SAT model + solve |
+| `src/factorio_solar/network.py` | build a fixed network; minimum set cover |
+| `src/factorio_solar/backends/cpsat.py` | `build_stage_b`, `build_joint`, solve |
 | `src/factorio_solar/blueprint.py` | Factorio 2.0 blueprint, quality-aware |
+| `src/factorio_solar/sweep.py` | planet x preset sweep |
+| `tools/` | trade-off charts |
+| `legacy/` | pre-rewrite Gurobi/HiGHS code, unmaintained, imported by nothing |
+
+## Two models
+
+`build_stage_b` packs around a **fixed** network. Fast, and the right tool once
+the distributor positions are known.
+
+`build_joint` makes distributor positions **variables in the same model** as
+the buildings: one boolean per legal root, `sum(...) == count` pinning the
+budget, footprints competing for floor with the panels, and a placement legal
+only when some distributor reaches it (`placement -> (d1 v d2 v ...)`).
+
+Use it because a minimum cover is **not unique**. Every fixed-network mode
+commits to whichever cover the lexicographic tie-break returned, so a negative
+result is conditional on that one network. Not hypothetical: a mixed
+1-substation network was recorded as refuted on an INFEASIBLE in 2.95 s, and
+with positions searched the same shape yields an exact cover of all 2500 tiles.
+
+Its weakness: with counts pinned it is poor at finding a *first* solution. Fix
+the network and use `build_stage_b` when the pole positions are already known.
+
+A building needs only **one** of its tiles powered. `_placements` enforces that
+as a filter with a fixed network; `build_joint` as an implication. Requiring
+every *tile* to be powered — what `network.minimum_cover` does — is stricter
+than the game and rejects legal layouts.
+
+## Network modes
+
+`network.mode` is one of `explicit`, `lattice`, `auto`, `cover`. All four fix
+positions before the packer runs; `--search-*` bypasses them.
+
+For a lattice, a building needs only one powered tile, so poles may sit further
+apart than their supply area:
+
+```
+pitch <= supply_area + smallest_building - 1     and     pitch <= wire_reach
+```
+
+For legendary medium poles (supply 17, wire 19) that makes **pitch 18** the
+unique optimum, so tile sides should be multiples of 18. `network.build()`
+enforces this and explains any rejection. No lattice works on a 50-wide grid:
+a 3-pole axis lands on row/column 24 or 25, inside a roboport spanning 23..26,
+so the network must come from `cover` or a search.
 
 ## Sweeping planets and presets
 
@@ -90,61 +169,70 @@ are in `sweep.PRESETS`; planets in `sweep.PLANETS` = nauvis, vulcanus, gleba.
 sweep before committing hours to it. A planet whose data is unverified is
 skipped with a reason, never defaulted.
 
-The network is chosen automatically per quality:
-`pitch = min(supply_area + smallest_building - 1, wire_reach)`, then the
-cheaper of pole/substation lattice wins. This is provably covering but **not
-proven minimal** — hand-optimised networks beat it below legendary quality, so
-non-legendary sweep results are a lower bound.
+Sweep networks come from the automatic choice above: provably covering but
+**not proven minimal**, so non-legendary sweep results are a lower bound.
 
 ## Adding a quality tier or planet
 
 Add the tier to `[quality.tiers]` and `[quality.level]`, add a row to every
 `[quality.multiplier.*]` family and every `[entity.*.supply_area]` /
-`[wire_reach]` table. Cycle constants live in `[planet.<name>]`: `day_duration_s`, `eta_bar`, `c_on`
-and `solar_multiplier`. Do **not** copy Nauvis's `eta_bar = 0.70` /
-`c_on = 0.24` to another planet without confirming its cycle shape — those two
-follow from the 50/20/10/20 shape, and the shape must be verified per planet.
+`[wire_reach]` table. Cycle constants live in `[planet.<name>]`:
+`day_duration_s`, `eta_bar`, `c_on` and `solar_multiplier`. Do **not** copy
+Nauvis's `eta_bar = 0.70` / `c_on = 0.24` to another planet without confirming
+its cycle shape — those two follow from the 50/20/10/20 shape, and the shape
+must be verified per planet.
 
 A planet with a short night can make accumulator discharge *rate* binding
 rather than stored energy; `PowerModel.kw_per_accumulator_effective` handles
 this and feeds the objective.
 
-## Choosing a network pitch
-
-A building needs only one powered tile, so poles may sit further apart than
-their supply area. The unpowered gap must be narrower than the **smallest**
-building (the 2x2 accumulator), and the pitch must be within wire reach:
-
-```
-pitch <= supply_area + 1        and        pitch <= wire_reach
-```
-
-For legendary medium poles (supply 17, wire 19) that makes **pitch 18** the
-unique optimum, so tile sides should be multiples of 18. `network.build()`
-enforces this and explains any rejection.
-
 ## Known obstructions
 
 * **Colour rule.** With `c(i,j) = 2*(i%2) + (j%2)`, an exact cover requires the
-  pole colour counts to satisfy `m0-m3 = 0 (mod 3)` and `m1-m2 = 0 (mod 3)`.
-  A single pole can therefore never give an exact cover.
-* The colour rule is necessary but **not sufficient** — 54x54 with 9 poles
-  passes it and is still infeasible. Prefer `--exact-cover` off unless you
-  know a cover exists.
+  leftover colour counts to satisfy `m0-m3 = 0 (mod 3)` and `m1-m2 = 0 (mod 3)`.
+  It counts **every leftover 1x1 tile** — a pole tile and bare ground are the
+  same to the colouring. A single pole can therefore never give an exact cover.
+  2x2 and 4x4 footprints are colour-neutral and cancel out.
+* Necessary, **not sufficient**: 54x54 with 9 poles passes and is still
+  infeasible. It also cannot refute the 50x50 at 239 panels — 60 legal vectors
+  exist for 13 leftover tiles. Use it to kill candidate networks cheaply, never
+  as a proof of impossibility.
+* **A mod-3 row or column argument is invalid on a 50-wide periodic grid**: a
+  3x3 panel wrapping the seam breaks it. The mod-2 colour rule survives only
+  because 50 is even.
+* Prefer `--exact-cover` off unless a cover is known to exist.
 
 ## Reference results
 
 | run | kW | kW/tile | status | solve time |
 | --- | --- | --- | --- | --- |
 | `normal_50` (original problem) | 8 316 | 3.3264 | published reference | — |
-| **`legendary_50`** (canonical) | **24 885** | **9.9540** | **proven optimal** | 208 s |
+| **`legendary_50_temp_robo`** | **24 990** | **9.9960** | **best confirmed** | — |
+| `legendary_50` (permanent roboport) | 24 885 | 9.9540 | proven optimal, verified in game | 208 s |
 | `legendary_18` (reference) | 3 150 | 9.7222 | proven optimal | 0.7 s |
 | `legendary_36` (reference) | 12 915 | 9.9653 | proven optimal | 10.7 s |
 | `legendary_54` (reference) | 29 190 | 10.0103 | proven optimal | 349 s |
 
-Ceilings: 10.0853 kW/tile unconstrained; 9.9844 once the 9 poles and the
-central roboport are paid for on a 50x50 grid.
+The ceiling on the 50x50 is **25 000 kW (10.0000 kW/tile)** with the roboport
+credited as 4 accumulators. It needs 239 panels + 80 accumulators, leaving 13
+tiles for the network. Those counts **do** fit around the roboport — proven
+optimal in 350 s under `--relax-network` — so the packing is not the obstacle.
+Whether the 13 leftover tiles can also form a working network is open.
+
+`docs/15-status.md` is the live record of what is proven, open and already
+tried; this file is the how-to. Check it before starting work.
 
 Runtime scales super-polynomially in tile area (x4 area cost x14.5 time, x2.25
 area cost x32.7 time). The *proof* is what costs — a solution within 1% of
 final appears in under a tenth of the total time. Always pass `--seconds`.
+
+## Running long solves
+
+Use `tmux`, not `nohup`. Both `nohup ... &` and `setsid nohup ... < /dev/null &`
+have been seen dying within a minute of the launching shell closing, silently:
+no traceback, no OOM record. Verify a detached run survived by **reconnecting**
+and checking, never from the session that launched it.
+
+Beware `pkill -f <pattern>`: the pattern matches the issuing shell's own
+command line and kills it mid-script. Kill by PID, or split the literal
+(`"search-pole""s 13"`) so the pattern cannot match itself.

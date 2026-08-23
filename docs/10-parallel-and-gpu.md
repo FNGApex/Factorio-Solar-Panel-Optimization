@@ -1,11 +1,12 @@
 # 10. Going multi-core (and GPU) without Gurobi
 
-The question: the original work used Gurobi's parallel branch-and-bound under
-a licence. With open-source solvers only, where does the parallelism come from?
+The original work used Gurobi's parallel branch-and-bound under a licence.
+With open-source solvers only, the parallelism has to come from somewhere
+else.
 
-**Summary answer.** Do not go looking for an open-source drop-in replacement
-for Gurobi's parallel B&B — none of them scale like it. Instead take
-parallelism from three other places, in this order of payoff-per-effort:
+No open-source drop-in replacement for Gurobi's parallel B&B scales like it.
+Parallelism comes instead from three other places, in this order of
+payoff-per-effort:
 
 | # | Route | Cores used | Effort | Expected payoff |
 | --- | --- | --- | --- | --- |
@@ -14,7 +15,12 @@ parallelism from three other places, in this order of payoff-per-effort:
 | 3 | GPU-batch the two inner LPs and the feasibility oracle | GPU + all cores | medium–high | very large on the staged search |
 | 4 | Parallel B&B engine (FiberSCIP/UG, CBC `-threads`) on the monolithic MILP | all, sublinear | low–medium | modest |
 
-Plus model-level changes (§10.6) that multiply whatever you pick.
+Model-level changes (§10.6) multiply whatever route is taken.
+
+**Route 2 is done.** `src/factorio_solar/backends/cpsat.py` is the maintained
+solver, and everything below about Stage B in CP-SAT describes what it now
+implements. Routes 1, 3 and 4 remain designs, and every code sketch in them
+targets the unmaintained `legacy/` tree.
 
 ---
 
@@ -31,8 +37,8 @@ every evaluator to `threads = 1` and gets its parallelism from having many
 independent models in flight. That is the correct pattern for the whole repo.
 
 **Action:** set `threads = 1` per solver process and spend the cores on
-independent processes instead. Measure before/after on one fixed model so you
-have a baseline; this is a 5-minute experiment that reframes everything else.
+independent processes instead. Measure before and after on one fixed model to
+establish a baseline.
 
 ---
 
@@ -41,10 +47,10 @@ have a baseline; this is a 5-minute experiment that reframes everything else.
 ### 1a. Racing (poor-man's concurrent MIP)
 
 MIP solve times have enormous variance under seed/parameter perturbation.
-Gurobi's "concurrent MIP" exploits this internally; you can do it externally in
-20 lines. Run N processes on the *same* model with different
-`random_seed` and a few perturbed options, take the first to finish, kill the
-rest.
+Gurobi's "concurrent MIP" exploits this internally; the same effect is
+available externally in about 20 lines. Run N processes on the *same* model
+with different `random_seed` and a few perturbed options, take the first to
+finish, kill the rest.
 
 ```python
 # race_highs.py
@@ -69,18 +75,17 @@ def race(model_arrays, seeds=range(16), variants=None):
     return result
 ```
 
-Worth varying alongside the seed: `mip_heuristic_effort` (0.05 vs 0.5),
-`presolve` on/off, `mip_rel_gap`, and — most importantly — the *formulation*
-(dense-coverage vs prefix-coverage, §10.6). A portfolio of different
-formulations beats a portfolio of different seeds on the same formulation.
+Vary alongside the seed: `mip_heuristic_effort` (0.05 vs 0.5), `presolve`
+on/off, `mip_rel_gap`, and above all the *formulation* (dense-coverage vs
+prefix-coverage, §10.6). A portfolio of formulations beats a portfolio of seeds
+on one formulation.
 
-Expected: 2–5x wall-clock on hard instances, occasionally much more. It never
-loses to a single run.
+Expected: 2–5x wall-clock on hard instances. It never loses to a single run.
 
 ### 1b. Static case-split decomposition — the one this problem is built for
 
-This model has a natural, exhaustive, *disjoint* case split that no solver will
-find on its own, and each case is dramatically tighter than the parent:
+This model has an exhaustive, *disjoint* case split that no solver finds on its
+own, and each case is tighter than the parent:
 
 | Split dimension | Cases | Source |
 | --- | --- | --- |
@@ -101,8 +106,8 @@ Fixing the color pattern alone turns
 `construct_matrix_coverage_connectivity_ensured_variable_root_color_target`
 from "one MILP with a 30-way disjunction encoded by selector binaries" into
 **30 independent MILPs with four extra equality rows each** — no selectors, a
-tighter relaxation, and perfect parallelism. Combine with substation count and
-you have hundreds of independent subproblems for a work queue.
+tighter relaxation, and perfect parallelism. Combined with substation count
+that is hundreds of independent subproblems for a work queue.
 
 ```python
 from concurrent.futures import ProcessPoolExecutor
@@ -120,9 +125,9 @@ with ProcessPoolExecutor(max_workers=32) as pool:
         ...
 ```
 
-This is what Gurobi's parallel B&B is doing implicitly and worse — it has to
-*discover* that the color pattern is the right thing to branch on. You know it
-a priori.
+This is what Gurobi's parallel B&B does implicitly and worse: it has to
+*discover* that the color pattern is the right thing to branch on, which is
+known a priori here.
 
 Two properties make this safe: the cases are **exhaustive** (every feasible
 layout has some color pattern, and §2.7 proves only these are completable) and
@@ -132,15 +137,15 @@ proof.
 
 ### 1c. The staged search is already this
 
-`legacy/staged_solver_highs.py` is a population search with a `ProcessPoolExecutor`
-for proposal generation and two thread pools for evaluation. It is the correct
-architecture and it needs no licence. `--workers 32` is the multi-core answer
-for the 8316 hunt today. Routes 2 and 3 make its inner loop faster rather than
-replacing it.
+`legacy/staged_solver_highs.py` is a population search with a
+`ProcessPoolExecutor` for proposal generation and two thread pools for
+evaluation. It needs no licence, and its `--workers` flag (1–32) is the
+multi-core answer for the 8316 hunt in that tree. Routes 2 and 3 make its inner
+loop faster rather than replacing it.
 
 ---
 
-## 10.2 Route 2 — CP-SAT for the packing and cover models
+## 10.2 Route 2 — CP-SAT for the packing and cover models (implemented)
 
 [OR-Tools CP-SAT](https://developers.google.com/optimization/cp) is Apache-2.0
 and is the one open-source solver that is *genuinely* multi-core: it runs a
@@ -176,6 +181,12 @@ Both coefficients are integers, so CP-SAT can maximize `Z = 63·z` exactly and
 report `Z/63` kW. No continuous variables anywhere in the model.
 
 ### Stage B on a fixed network, in CP-SAT
+
+The sketch below is the design that `backends/cpsat.py` implements. The
+shipped version generalises it: quality-aware coefficients from the config, a
+joint model that searches the distributor positions as variables
+(`build_joint`), optional colour-balance cuts, and a `--relax-network` mode
+that drops the network and the power rule to isolate the packing question.
 
 ```python
 from ortools.sat.python import cp_model
@@ -250,46 +261,51 @@ def stage_b_cpsat(substations, medium_poles, robo_root=(23, 23),
     return status, solver.Value(Z) / 63.0, solver
 ```
 
-Two things to notice. First, the Python-side eligibility filter deletes the
-vast majority of roots before the solver ever sees them — the MILP version
-carries all 2500 columns per type plus a full coverage block to express the
-same thing. Second, with `exact_cover=True` and
-`model.Add(sum(solar.values()) == 198)`, `model.Add(sum(accum.values()) == 168)`
-this becomes the exact 198/168 feasibility question, which is a pure SAT
-problem and CP-SAT's home turf — a direct replacement for
-`ExactTargetPackingHighs`.
+Two consequences. First, the Python-side eligibility filter deletes most roots
+before the solver sees them — the MILP version carries all 2500 columns per
+type plus a full coverage block to express the same thing. Second, with
+`exact_cover=True` and the counts pinned, this becomes a pure feasibility
+question, which is CP-SAT's strongest case and a direct replacement for
+`ExactTargetPackingHighs`. `solve --exact-cover --fix-panels N
+--fix-accumulators N` is that question in the maintained CLI.
 
 ### Stage A in CP-SAT
 
 Same treatment: substation/pole booleans, the 5x5 floor-coverage rows as
 `AddBoolOr`, the connectivity rows as clauses, the color equations as linear
-constraints over the four color sums. The one genuinely awkward part is
-**periodic tileability**, which the staged search verifies with a winding
-certificate rather than a constraint (§7.2). Two workable options: keep the
+constraints over the four color sums. `build_joint` already does the first part
+for a fixed distributor budget — positions are variables, footprints compete
+for floor, and a placement implies a distributor that reaches it. The awkward
+part is **periodic tileability**, which the staged search verifies with a
+winding certificate rather than a constraint (§7.2). Two options: keep the
 fixed-corner bridges (a handful of fixed booleans), or solve without the
 periodicity constraint and reject in a lazy loop — solve, check the
-certificate, add a no-good clause forbidding that exact object set, repeat.
+certificate, add a no-good clause forbidding that object set, repeat.
 
 ### Honest limitations
 
 CP-SAT's weakness is models whose strength comes from a strong LP relaxation
 with fractional structure. The *power bound* LP inside the staged search is
-exactly that, and should stay in HiGHS. Use CP-SAT where the problem is
-combinatorial (exact cover, packing, feasibility) and HiGHS where it is
-polyhedral (LP bounds, ranking). CP-SAT is CPU-only; there is no GPU version.
+exactly that and should stay in HiGHS. CP-SAT suits the combinatorial parts
+(exact cover, packing, feasibility); HiGHS suits the polyhedral parts (LP
+bounds, ranking). CP-SAT is CPU-only; there is no GPU version.
+
+CP-SAT also reasons poorly about mod-3 structure, which is why the colour
+balances are stated explicitly as redundant constraints rather than left to be
+derived (`--colour-cuts`, see
+[12-legendary-geometry.md](12-legendary-geometry.md) §12.4).
 
 ---
 
 ## 10.3 Route 3 — GPU
 
-This is where the "optimize certain parts by hand" instinct pays off, but it
-pays off in a specific place. Set expectations first:
+Hand-optimisation pays off here, in one specific place. Expectations first:
 
 > There is no open-source (and effectively no commercial) GPU branch-and-bound
 > that will prove optimality of these MILPs. GPUs buy **throughput** —
 > filtering, scoring, relaxations, heuristics — not proofs.
 
-Fortunately, throughput is precisely what the staged search is limited by.
+Throughput is precisely what the staged search is limited by.
 
 ### 3a. The key observation: the inner loops are batchable
 
@@ -331,10 +347,10 @@ def batched_penalty(costs, rhs, iters=1500):
     return cp.einsum("ij,ij->i", costs, x)
 ```
 
-Accuracy caveat, and it matters: PDHG converges to moderate accuracy quickly
-and high accuracy slowly. That is **fine here**, because both scores are used
-to *rank and steer*, not to certify — the actual gate is
-`ExactTargetPackingHighs`. The right architecture is therefore:
+Accuracy caveat: PDHG converges to moderate accuracy quickly and to high
+accuracy slowly. That is acceptable here, because both scores *rank and steer*
+rather than certify — the gate is `ExactTargetPackingHighs`. Hence the
+architecture:
 
 ```
 GPU screen (approximate, 10^5–10^6 candidates/s)
@@ -342,12 +358,12 @@ GPU screen (approximate, 10^5–10^6 candidates/s)
       → CP-SAT / HiGHS binary exact-cover verification of the survivors
 ```
 
-Only the first stage is new; stages 2 and 3 are code you already have.
+Only the first stage is new; stages 2 and 3 already exist in `legacy/`.
 
-If you would rather not write the PDHG loop, **NVIDIA cuOpt** (Apache-2.0) ships
-a GPU PDLP LP solver and GPU MIP heuristics with a Python API. It is aimed at
-one large problem at a time rather than a batch of small ones, so it is the
-better fit for the *monolithic* A+B LP relaxation than for the inner loop.
+As an alternative to a hand-written PDHG loop, **NVIDIA cuOpt** (Apache-2.0)
+ships a GPU PDLP LP solver and GPU MIP heuristics with a Python API. It targets
+one large problem at a time rather than a batch of small ones, so it fits the
+*monolithic* A+B LP relaxation better than the inner loop.
 
 ### 3b. The feasibility oracle — the best GPU target in the repo
 
@@ -388,15 +404,14 @@ handful of candidates that survive the mask filter. Filter on GPU, certify on
 CPU.
 
 Realistic expectation: the mask stage goes from ~10^4/s/core to ~10^7–10^8/s,
-which changes what the search can afford to consider by three or four orders of
-magnitude. At that point the LP scores become the bottleneck, which is what
-§3a addresses.
+three to four orders of magnitude more candidates per second. The LP scores
+then become the bottleneck, which §10.3a addresses.
 
 ### 3c. Everything here is a torus convolution
 
-A pleasant structural fact worth exploiting: `util.block_indices(k, n, m)` is a
-box window, so *every* coverage quantity in this problem is a **2-D circular
-convolution with a box kernel**:
+`legacy/support/utilities.block_indices(k, n, m)` is a box window, so *every*
+coverage quantity in this problem is a **2-D circular convolution with a box
+kernel**:
 
 | Quantity | Kernel |
 | --- | --- |
@@ -413,7 +428,7 @@ sums. Building `M1`/`M2`/`M3`/`M4` becomes a few milliseconds instead of the
 current dense `Cs @ E_sub.T` products, and any "how many roots does this
 network kill" score is a convolution plus a threshold.
 
-This also gives you a cheap **GPU surrogate for the LP bound**: convolve to get
+This also gives a cheap **GPU surrogate for the LP bound**: convolve to get
 the powered mask, count eligible panel and accumulator roots, and take
 `min(42·S_max, 49.6·A_max)` as an optimistic bound. It is weaker than the LP
 but costs microseconds, so it can pre-filter before the batched PDHG stage.
@@ -431,9 +446,9 @@ carefully rather than reimplementing from scratch.
 
 ---
 
-## 10.4 Route 4 — if you really want one parallel B&B
+## 10.4 Route 4 — a single parallel B&B
 
-Sometimes you do want "solve this one MILP on 32 cores and prove it".
+For the case of "solve this one MILP on 32 cores and prove it".
 
 | Engine | Licence | Parallelism | Notes |
 | --- | --- | --- | --- |
@@ -443,9 +458,9 @@ Sometimes you do want "solve this one MILP on 32 cores and prove it".
 | **CBC** | EPL | `-threads N` parallel B&B | scales poorly past ~4–8 threads |
 | **HiGHS** | MIT | largely sequential MIP | best single-thread open-source MIP; keep it as the LP engine |
 
-SCIP is also the only one of these with a comfortable API for **lazy
-constraints**, which matters if you want to add tileability or connectivity
-cuts on demand instead of materializing `2·dd` connectivity rows up front.
+SCIP is the only one of these with a comfortable API for **lazy constraints**,
+which matters for adding tileability or connectivity cuts on demand instead of
+materializing `2·dd` connectivity rows up front.
 
 Expect FiberSCIP to give useful but sublinear scaling — perhaps 3–8x on 32
 cores on models like these, dominated by the racing ramp-up phase. Compare that
@@ -462,16 +477,16 @@ because the split is exhaustive and disjoint by construction.
 2. **Set `threads = 1`, add the racing harness** (§10.1a). Free 2–5x.
 3. **Add the color-pattern case split** (§10.1b) for the A+B target model.
    Near-linear scaling, and each subproblem is tighter than the parent.
-4. **Port Stage B to CP-SAT** (§10.2) and race it against HiGHS on the same
-   instances. Keep whichever wins per instance class — they are complementary,
-   and the racing harness can run both.
+4. **Port Stage B to CP-SAT** (§10.2). **Done** — `backends/cpsat.py`. Racing
+   it against HiGHS per instance class remains possible; the two are
+   complementary and the racing harness can run both.
 5. **GPU-batch the oracle** (§10.3b). This is the highest-value single change
    to the staged search and it does not touch any solver.
 6. **GPU-batch the penalty LP** (§10.3a), keeping HiGHS for exact re-scoring of
    the shortlist.
 7. Only then consider FiberSCIP (§10.4) or a GPU local search (§10.3d).
 
-Steps 2–3 are days. Steps 4–6 are weeks. Step 7 is a project.
+Steps 2–3 are days. Steps 5–6 are weeks. Step 7 is a project.
 
 ---
 
@@ -484,26 +499,28 @@ roughly 400 nonzeros per solar root — order 10^6 nonzeros for the block. The
 prefix-sum formulation in `construct_prefix_coverage_system` expresses the same
 constraint with **4 nonzeros per rectangle** (16 with torus wrapping), a 20–50x
 reduction, at the cost of `dd` extra columns. The integer feasible set and the
-LP relaxation are identical; only the encoding changes. That constructor was
-marked as possibly broken and has been removed (§9.5) — repairing it is probably the
-single highest-leverage model change available, because every LP in every route
-gets faster.
+LP relaxation are identical; only the encoding changes. That constructor was marked as possibly broken and has
+been removed (§9.5); restoring it is the highest-leverage model change
+available for the `legacy/` routes, because every LP in every route gets
+faster.
 
 **Break the translation symmetry.** On a torus every solution has 2500
 translates, plus reflections. B&B explores them all unless told not to. The
 fixed corner substations break some of it; an explicit canonical-form
-constraint (e.g. lexicographic minimality of the network index set, or pinning
-one object to a fundamental domain) breaks much more. CP-SAT also has
+constraint (lexicographic minimality of the network index set, or pinning one
+object to a fundamental domain) breaks much more. CP-SAT also has
 `symmetry_level`, but a hand-supplied canonicalization beats automatic
 detection here because the symmetry group is known exactly.
 
-**Warm-start everything.** `legacy/staged_seeds/` and any previous run's
+**Warm-start with care.** `legacy/staged_seeds/` and any previous run's
 `best_*.sol` are valid incumbents. HiGHS via `highspy` accepts a MIP start;
-CP-SAT accepts `AddHint`. A good incumbent turns an optimality run into a
-bounding run. `legacy/support/utilities.validate_warm_start` already exists to check
-one before you hand it over.
+CP-SAT accepts hints, exposed as `solve --hint SOLUTION.JSON`. A good incumbent
+turns an optimality run into a bounding run. `legacy/support/utilities.validate_warm_start`
+checks one first. Note the counter-example in
+[15-status.md](15-status.md) §15.5: a *complete* hint over ~19k booleans made
+CP-SAT grind on hint repair and produce zero incumbents.
 
-**Tighten with the counting arguments you already proved.** The color residue
+**Tighten with the counting arguments already proved.** The color residue
 `M ≡ -9·N_solar (mod 4)`, the mod-3 pattern characterization, and the area
 identity `9S + 4A + 16R + 4N_sub + N_med = 2500` are all valid cuts. §5.7
 already adds three of them as "redundant strengthening rows" and explains why:
@@ -511,8 +528,9 @@ they expose consequences the LP would otherwise have to derive from thousands
 of rows. Add more of them, everywhere.
 
 **Solve the right question.** `min_power` as a lower bound on `z` turns
-optimization into feasibility, and feasibility problems parallelize better
-(any worker that finds a solution ends the search — no bound synchronization
-needed). Binary-search on `min_power` across processes: each worker tests a
-different target value, and the racing structure gives you the optimum with
-near-linear scaling.
+optimization into feasibility, and feasibility problems parallelize better: any
+worker that finds a solution ends the search, with no bound synchronization.
+Binary-search on `min_power` across processes, each worker testing a different
+target, and the racing structure yields the optimum with near-linear scaling.
+The maintained CLI does the fixed-count version of this with `--fix-panels` /
+`--fix-accumulators`.

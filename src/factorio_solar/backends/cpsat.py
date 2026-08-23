@@ -84,8 +84,17 @@ def build_stage_b(
     exact_cover: bool = False,
     fix_panels: int | None = None,
     fix_accumulators: int | None = None,
+    require_power: bool = True,
+    colour_cuts: bool = False,
 ):
-    """Model the packing around a fixed electric network."""
+    """Model the packing around a fixed electric network.
+
+    ``require_power=False`` drops the rule that a building must touch powered
+    ground. With no network passed it leaves the bare packing question - can
+    these counts physically fit around the roboport? - which is a RELAXATION:
+    infeasible here means infeasible for every network, so it can close a
+    target outright, while a solution is only a witness that the area works.
+    """
     torus = Torus(config.rows, config.cols, config.periodic)
     area = torus.area
 
@@ -103,12 +112,17 @@ def build_stage_b(
     for root in roboports:
         blocked[torus.footprint(root, config.roboport.size)] = True
 
+    if not require_power:
+        powered[:] = True
+
     model = cp_model.CpModel()
     covers: list[list] = [[] for _ in range(area)]
     panel_vars, accumulator_vars = {}, {}
 
-    LOG.info("grid %dx%d = %d tiles, %d blocked by network, %d powered",
-             config.rows, config.cols, area, int(blocked.sum()), int(powered.sum()))
+    LOG.info("grid %dx%d = %d tiles, %d blocked by network, %d powered%s",
+             config.rows, config.cols, area, int(blocked.sum()),
+             int(powered.sum()),
+             "  [power rule relaxed]" if not require_power else "")
 
     for bag, size, prefix, label in (
         (panel_vars, config.solar.size, "s", "solar"),
@@ -137,6 +151,10 @@ def build_stage_b(
             model.add_exactly_one(covers[tile])
         else:
             model.add_at_most_one(covers[tile])
+
+    if colour_cuts:
+        _add_colour_cuts(model, config, torus, panel_vars, covers, blocked,
+                         medium_poles)
 
     panels = sum(panel_vars.values())
     accumulators = sum(accumulator_vars.values())
@@ -174,6 +192,71 @@ def build_stage_b(
         "scale": scale,
         "blocked": blocked,
     }
+
+
+def _add_colour_cuts(model, config, torus, panel_vars, covers, blocked,
+                     medium_poles=()):
+    """Redundant colour-balance equations, valid on an even grid.
+
+    Colour each tile ``c(i,j) = 2*(i%2) + (j%2)``. A 2x2 accumulator or
+    substation covers one tile of each colour, a 4x4 roboport four of each -
+    both neutral. A 3x3 panel anchored at colour k covers ``(4, 2, 2, 1)``,
+    the 4 on its own colour and the 1 on the colour with both parities
+    flipped. Every remaining 1x1 tile - pole or bare ground - carries its own
+    colour. Differencing the four balances leaves
+
+        3*(a - d) + m0 - m3 = 0
+        3*(b - c) + m1 - m2 = 0
+
+    with ``a..d`` the panels by anchor colour and ``m`` the leftover tiles by
+    colour. Both are implied by the tile constraints, but CP-SAT reasons
+    poorly about mod-3 structure, so stating them prunes anchor parities that
+    the leftover budget cannot pay for.
+
+    Only valid while both sides are even: a wrapping 3x3 keeps its parities
+    on an even grid, which a mod-3 argument would not survive.
+    """
+    if config.rows % 2 or config.cols % 2:
+        LOG.debug("colour cuts skipped: %dx%d is not even",
+                  config.rows, config.cols)
+        return
+
+    def colour(index):
+        row, column = torus.coordinate(index)
+        return 2 * (row % 2) + (column % 2)
+
+    anchors = [[] for _ in range(4)]
+    for root, var in panel_vars.items():
+        anchors[colour(root)].append(var)
+
+    # A leftover tile is one no building covers. Bare ground and a pole tile
+    # are the same thing to the colouring - a 1x1 of its own colour - so a
+    # fixed pole enters the balance as a constant. Omitting them was a real
+    # bug: it made the proven-optimal 18x18 report INFEASIBLE.
+    #
+    # The 2x2 substation and 4x4 roboport need no term at all: each covers its
+    # colours evenly, so they cancel when the balances are differenced.
+    leftover = [[] for _ in range(4)]
+    fixed = [0, 0, 0, 0]
+    for root in medium_poles:
+        for tile in torus.footprint(int(root), config.medium_pole.size):
+            fixed[colour(int(tile))] += 1
+    for tile in range(torus.area):
+        if blocked[tile] or not covers[tile]:
+            continue
+        empty = model.new_bool_var(f"e{tile}")
+        model.add(sum(covers[tile]) + empty == 1)
+        leftover[colour(tile)].append(empty)
+
+    if not any(leftover) and not any(fixed):
+        return
+    a, b, c, d = (sum(group) for group in anchors)
+    m0, m1, m2, m3 = (sum(group) + fixed[k]
+                      for k, group in enumerate(leftover))
+    model.add(3 * (a - d) + m0 - m3 == 0)
+    model.add(3 * (b - c) + m1 - m2 == 0)
+    LOG.info("colour cuts: 2 balance equations over %d leftover indicators",
+             sum(len(g) for g in leftover))
 
 
 class _Progress(cp_model.CpSolverSolutionCallback):

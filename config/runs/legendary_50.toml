@@ -7,7 +7,8 @@
 # usable as an infinitely tileable, self-constructing power block.
 #
 # constraints.roboport_logistics makes this a validated constraint rather than
-# a convention: the loader rejects any other grid size or roboport placement.
+# a convention: the loader rejects any grid that is not a whole number of
+# 50x50 cells, and any roboport not centred in its cell.
 extends = "../game_data.toml"
 
 [run]

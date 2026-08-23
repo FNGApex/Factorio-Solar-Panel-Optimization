@@ -1,6 +1,13 @@
 # 2. The MILP model
 
-Every constructor in this repo returns the same 8-tuple, which the entry
+> **Legacy.** This document describes the original HiGHS/scipy pipeline, which
+> now lives unmaintained under [`legacy/`](../legacy/README.md) and is kept for
+> provenance only. Its scripts must be run from inside `legacy/` because their
+> imports are relative to that directory. The maintained solver is the
+> config-driven package in `src/factorio_solar/` — see
+> [13-architecture.md](13-architecture.md).
+
+Every constructor in `legacy/` returns the same 8-tuple, which the entry
 scripts hand straight to `scipy.optimize.milp` (or to `highspy` via
 `legacy/staged_core/highs_evaluators.build_highs_model`):
 
@@ -66,14 +73,15 @@ Row bounds decide the flavor of the problem:
 
 - `b_lb = b_ub = 1` — **exact cover**, every tile used
   (`construct_packing_problem`, `construct_matrix_coverage_system`,
-  `construct_prefix_coverage_system` — all three (removed in the fork's cleanup; see [09-known-issues.md](09-known-issues.md))).
+  `construct_prefix_coverage_system` — all three removed in the fork's
+  cleanup; see [09-known-issues.md](09-known-issues.md)).
 - `b_lb = 0, b_ub = 1` — **packing**, empty tiles allowed
   (`construct_restrictive_solver`, `construct_matrix_coverage_fixed_network`).
 
-Note that in the exact-cover variants the medium-pole block doubles as a
-"1x1 filler" — a selected `x[4*dd+k]` may mean either a real pole or simply a
-declared-empty tile. That ambiguity is why the later formulations moved to
-`b_lb = 0` plus explicit network variables.
+In the exact-cover variants the medium-pole block doubles as a "1x1 filler":
+a selected `x[4*dd+k]` may mean either a real pole or a declared-empty tile.
+That ambiguity is why the later formulations moved to `b_lb = 0` plus explicit
+network variables.
 
 ## 2.3 Roboport pinning
 
@@ -119,18 +127,19 @@ written as the block matrix
 [ 0  I  -M2  0  -M4  0 ]
 ```
 
-This is dense-ish and is by far the largest part of the model. The alternative
-`construct_prefix_coverage_system` uses 2-D prefix sums (`P[i,j]` = number of
-substations in the rectangle `0..i, 0..j`) plus inclusion–exclusion via
-`util.add_prefix_rect_terms`, trading nonzeros for extra variables. It is
-marked as possibly broken by the author, was unused, and has since been
-removed (removed in the fork's cleanup; see [09-known-issues.md](09-known-issues.md)). It is described here because the idea is still worth
-having; see [10-parallel-and-gpu.md](10-parallel-and-gpu.md) §10.6.
+This block is dense and is by far the largest part of the model. The
+alternative `construct_prefix_coverage_system` used 2-D prefix sums (`P[i,j]` =
+number of substations in the rectangle `0..i, 0..j`) plus inclusion–exclusion
+via `util.add_prefix_rect_terms`, trading nonzeros for extra variables. Its
+docstring declared it possibly broken, nothing called it, and the fork removed
+it (see [09-known-issues.md](09-known-issues.md) §9.5). The formulation is
+recorded here because it is reused in
+[10-parallel-and-gpu.md](10-parallel-and-gpu.md) §10.6.
 
 The `periodic_electric_coverage` flag in
 `construct_matrix_coverage_fixed_network` switches `block_indices` wrapping off
-so that supply areas are clipped at the tile border — an audit mode; the
-default (`True`) lets power continue across the seam.
+so supply areas are clipped at the tile border. That is an audit mode; the
+default `True` lets power continue across the seam.
 
 ## 2.5 Connectivity: lower-rank parents
 
@@ -166,9 +175,10 @@ Three variants exist:
   `root_i <= sub_i`, and the root term appears on the right side of its own
   connectivity row. The selector block is truncated at the lowest fixed
   substation index, since no root above it could ever be the minimum
-  (`coverage_objectives` free-root constructors,
-  `construct_matrix_coverage_connectivity_ensured_variable_root_color_target` —
-  all (removed in the fork's cleanup; see [09-known-issues.md](09-known-issues.md))).
+  (`coverage_objectives` free-root constructors and
+  `construct_matrix_coverage_connectivity_ensured_variable_root_color_target`,
+  all removed in the fork's cleanup; see
+  [09-known-issues.md](09-known-issues.md)).
 - **Exact graph oracle** — the staged search abandons MILP connectivity and
   checks the wire graph directly (§7.2).
 
@@ -228,9 +238,9 @@ panels of each anchor color and `m0..m3` poles per color:
 with `X = (9*N_solar + M) / 4` the per-color share left to panels and poles.
 For the 198+10 target, `X = (1782 + 10)/4 = 448`, and the 168 accumulators, 5
 substations and 1 roboport supply the remaining `168 + 5 + 4 = 177` per color:
-`448 + 177 = 625`. ✓
+`448 + 177 = 625`.
 
-Two consequences are exploited all over the codebase:
+Two consequences follow:
 
 - **Residue cut**: `M ≡ -9 * N_solar (mod 4)`. Added explicitly with an
   integer witness `q` (`M - 4q = residue`).
@@ -246,20 +256,24 @@ Two consequences are exploited all over the codebase:
   general-integer modulo witnesses (`m0-m3-3q1 = 0`, `m1-m2-3q2 = 0`), and as
   the `FreePeriodicOracle.color_defect` scoring function in the staged search.
 
-`legacy/staged_core/coloring.py:color_witness` inverts the 4x4 system for a given
-10-pole network and returns the six witness values `(a, b, c, d, X, q)` that
-get appended to every saved Stage-A solution; it raises if no nonnegative
-integer 198-panel completion exists.
+`legacy/staged_core/coloring.py:color_witness` inverts the 4x4 system for a
+given 10-pole network and returns the six witness values `(a, b, c, d, X, q)`
+appended to every saved Stage-A solution. It raises if no nonnegative integer
+198-panel completion exists.
 
 ## 2.8 Objectives in use
 
-| Constructor family | Objective |
-| --- | --- |
-| Stage B / A+B | `minimize -z` (maximize sustained power) |
-| Stage A | `minimize N_sub + 0.25 * medium_weight * N_med` |
-| Stage A "min damage" | weighted count of solar/accumulator roots the network kills |
-| Stage A "mae" | negative of a learned per-location score with McCormick pair terms |
-| Fixed-root color target | `minimize N_sub + 0.25 * N_med` with `z` pinned (feasibility model) |
+| Constructor family | Objective | Status |
+| --- | --- | --- |
+| Stage B / A+B | `minimize -z` (maximize sustained power) | present |
+| Stage A | `minimize N_sub + 0.25 * medium_weight * N_med` | present |
+| Stage A "min damage" | weighted count of solar/accumulator roots the network kills | removed |
+| Stage A "mae" | negative of a learned per-location score with McCormick pair terms | removed |
+| Fixed-root color target | `minimize N_sub + 0.25 * N_med` with `z` pinned (feasibility model) | removed |
+
+The removed rows are recorded for provenance; see
+[05-stage-b-objectives.md](05-stage-b-objectives.md) and
+[06-stage-a-coverage.md](06-stage-a-coverage.md).
 
 The Stage-A objective is scaled so that the printed score reads as a
 substation count: a substation costs 4 tiles and scores 1, a medium pole costs

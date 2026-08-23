@@ -31,6 +31,8 @@ substations, 10 medium poles and 1 roboport, an exact cover of all 2500 tiles.
 
 That code still works. It lives in [`legacy/`](legacy/README.md) and must be run
 from inside that directory; its README says what runs, what was removed and why.
+Its problem statement, its two-stage formulation and its 50x50 geometry are the
+foundation everything here is built on.
 
 ## What this fork changes
 
@@ -47,9 +49,8 @@ from inside that directory; its README says what runs, what was removed and why.
   accumulator capacity follows `1 + level`, and legendary is level **5**, not 4.
   The two attributes are on different curves, which changes the optimal
   panel-to-accumulator ratio, not just the score.
-- **A CP-SAT backend that is genuinely multi-core.** OR-Tools CP-SAT replaces
-  single-threaded HiGHS; `--workers` scales across cores instead of being a
-  polite suggestion.
+- **A multi-core CP-SAT backend.** OR-Tools CP-SAT replaces single-threaded
+  HiGHS; `--workers` scales across cores.
 - **Per-planet support.** Nauvis, Vulcanus, Gleba, Fulgora and Aquilo each have
   their own solar multiplier and day/night cycle, all in the data file.
 - **A sweep runner.** `factorio-solar sweep` solves every planet x quality
@@ -74,13 +75,20 @@ A 50x50 **all-legendary** tile:
 | Roboports | 1 (central) | 1 (central) |
 | Substations | 0 | 0 |
 
-Against the original's 8316 kW, that is **3.00x**.
+The original solved the same 50x50 problem at normal quality and produced 8316
+kW; this tile is that method carried into Space Age quality, where the different
+component ratios apply.
 
 The two columns differ only in how the roboport is accounted. It is needed
 while the farm builds itself; afterwards it can be removed and its 16 tiles
 refilled with exactly four accumulators, so the right-hand column credits it as
-4 accumulators of storage. **25,000 kW is provably the ceiling** for this tile —
-see [`docs/12`](docs/12-legendary-geometry.md#128-crediting-a-temporary-roboport).
+4 accumulators of storage. See
+[`docs/12`](docs/12-legendary-geometry.md#128-crediting-a-temporary-roboport).
+
+**25,000 kW is the arithmetic ceiling** for a credited 50x50 tile, and it is
+reachable only at 239 panels and 80 accumulators. That count provably fits
+around the roboport when the electric network is ignored, leaving 13 tiles for
+the network. Whether those 13 tiles can carry a legal network is open.
 
 ![The legendary tile](docs/images/legendary_50_temp_robo.png)
 
@@ -89,11 +97,11 @@ ready to paste. The permanent-roboport one has been verified in game: it tiles,
 and every building is powered with no neighbour present. Solver output (JSON,
 logs) lands in `results/`, which is gitignored.
 
-Note the shape of the answer: the legendary tile carries *more* panels and
-*half* the accumulators of the normal-quality one. That falls straight out of
-the two quality curves — legendary accumulator capacity grows faster than
-legendary panel output, so fewer accumulators are needed to carry the night, and
-the freed tiles go to panels.
+The legendary tile carries *more* panels and *half* the accumulators of the
+normal-quality one. That falls straight out of the two quality curves —
+legendary accumulator capacity grows faster than legendary panel output, so
+fewer accumulators are needed to carry the night, and the freed tiles go to
+panels.
 
 ## Quickstart
 
@@ -150,16 +158,15 @@ Each subcommand's `--help` lists the rest.
 ## Documentation
 
 [`docs/`](docs/README.md) is a full reference, written from the source.
-**[`docs/15-status.md`](docs/15-status.md) is the place to start** if you are
-picking the project up — it lists what is proven, what is open, and what was
-tried and failed. Otherwise start
-with [`docs/01-problem.md`](docs/01-problem.md) for the problem and the game
-physics, and [`docs/13-architecture.md`](docs/13-architecture.md) for how this
-fork is put together. [`docs/11-legendary-data.md`](docs/11-legendary-data.md)
-is the research dossier behind every number in `game_data.toml`, and
+[`docs/01-problem.md`](docs/01-problem.md) covers the problem and the game
+physics, [`docs/13-architecture.md`](docs/13-architecture.md) how this fork is
+put together. [`docs/11-legendary-data.md`](docs/11-legendary-data.md) is the
+research dossier behind every number in `game_data.toml`, and
 [`docs/12-legendary-geometry.md`](docs/12-legendary-geometry.md) explains why
-the legendary tile looks the way it does. Docs 04–09 document the legacy
-pipeline and are banner-marked as such.
+the legendary tile looks the way it does.
+[`docs/15-status.md`](docs/15-status.md) records what is proven, what is open,
+and what was tried and failed. Docs 04–09 document the legacy pipeline and are
+banner-marked as such.
 
 ## Licence
 

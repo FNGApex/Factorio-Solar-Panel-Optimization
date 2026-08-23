@@ -129,7 +129,6 @@ def best_fill(conf, usable):
     """
     panel_area = conf.solar.size ** 2
     accumulator_area = conf.accumulator.size ** 2
-    credit = int(conf.power.roboport_substitution) * len(conf.roboport_positions)
     best = None
     for panels in range(usable // panel_area + 1):
         rest = usable - panels * panel_area

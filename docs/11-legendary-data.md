@@ -6,7 +6,7 @@ Every number the solver uses is recorded in
 run sets `allow_unverified = true`, so an unsourced number cannot silently
 reach a model. This document is the dossier behind those flags.
 
-Research was done against primary sources: Wube's published prototype data
+Sources are primary: Wube's published prototype data
 (`github.com/wube/factorio-data`), the official prototype API docs
 (`lua-api.factorio.com`), and the official wiki. Where those disagree with
 community material, the Wube sources win. Version checked: **2.1.14
@@ -147,8 +147,9 @@ the original codebase's constants encode — verified in
 
 The legendary ratio is exactly `0.84672 * 5/12`. The wiki states the same
 result from the other direction: its Nauvis quality table gives 2.1168 for
-legendary panels with normal accumulators, and instructs you to "divide the
-ratio shown by … 6 … for legendary" accumulators — `2.1168 / 6 = 0.3528`. ✓
+legendary panels with normal accumulators, and instructs the reader to "divide the
+ratio shown by … 6 … for legendary" accumulators — `2.1168 / 6 = 0.3528`, the
+same value.
 
 **Flow check.** An accumulator is throughput-limited rather than
 energy-limited iff `capacity / output_flow > c_on * D`. On Nauvis
@@ -247,7 +248,7 @@ key. Stripping it globally corrupts filters and `recipe_quality`.
 
 ## 11.6 Explicitly unconfirmed
 
-Carried here so nothing is silently assumed:
+Recorded so nothing is silently assumed:
 
 1. **Roboport energy buffer invariance under quality.** The 100 MJ buffer is
    confirmed from Wube's data; that quality does not change it is a strong

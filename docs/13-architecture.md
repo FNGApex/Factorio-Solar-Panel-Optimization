@@ -6,21 +6,28 @@ keeps the mathematics and replaces the plumbing.
 
 ```
 config/
-  game_data.toml            game constants + provenance   (data, not code)
+  game_data.toml               game constants + provenance   (data, not code)
   runs/
-    normal_50.toml          the original problem, reproduced exactly
-    legendary_18.toml       smallest optimal legendary tile
-    legendary_36.toml       recommended legendary tile
-    legendary_50.toml       legendary components on the original grid
-    legendary_power_50.toml legendary panels/accumulators, normal network
+    normal_50.toml             the original problem, reproduced exactly
+    legendary_18.toml          smallest optimal legendary tile
+    legendary_36.toml          unconstrained reference tile
+    legendary_50.toml          legendary components on the original grid
+    legendary_50_temp_robo.toml  the tile to build (roboport credited)
+    legendary_50_mixed.toml    one substation in place of one pole
+    legendary_54.toml          unconstrained reference tile
+    legendary_100_temp_robo.toml  four logistic cells
 src/factorio_solar/
-  config.py                 load, validate, derive the exact power model
-  geometry.py               torus windows, footprints, supply masks
-  network.py                build the network from config (lattice | explicit)
-  blueprint.py              Factorio 2.0 blueprint, quality-aware
-  backends/cpsat.py         CP-SAT model + solve
-  cli.py                    factorio-solar {config,solve}
-tests/test_config.py        11 tests, including exact reproduction of the original
+  config.py                    load, validate, derive the exact power model
+  geometry.py                  torus windows, footprints, supply masks
+  network.py                   build the network from config
+                               (explicit | lattice | auto | cover)
+  blueprint.py                 Factorio 2.0 blueprint, quality-aware
+  plot.py                      render a saved solution
+  runlog.py                    console + file logging
+  sweep.py                     planet x quality preset jobs
+  backends/cpsat.py            CP-SAT models (fixed network, joint, relaxed)
+  cli.py                       factorio-solar {config,solve,sweep,plot,blueprint}
+tests/                         81 tests, including exact reproduction of the original
 ```
 
 Dependencies and the virtualenv are managed with `uv` (`pyproject.toml`,
@@ -129,10 +136,18 @@ Two structural wins over the MILP formulation:
 Result: the 36x36 legendary tile is solved to proven optimality in ~11 s on 16
 workers; the 18x18 in ~1 s.
 
-Backends are selected by `solver.backend`. Only `cpsat` is implemented in the
-rewrite; the original HiGHS constructors remain in `legacy/objectives.py` and
+Backends are selected by `solver.backend`. Only `cpsat` is implemented; the
+original HiGHS constructors remain in `legacy/objectives.py` and
 `legacy/coverage_objectives.py` and are documented in
 [05](05-stage-b-objectives.md) and [06](06-stage-a-coverage.md).
+
+`backends/cpsat.py` builds three models:
+
+| builder | network | question |
+| --- | --- | --- |
+| `build_stage_b` | fixed, from `network.build` | pack around this network |
+| `build_joint` | searched, positions are variables | does this network *budget* pack? |
+| `build_stage_b(require_power=False)` | absent | do the counts fit at all? (`--relax-network`) |
 
 ## 13.4 What is reproduced, and how it is proved
 
@@ -154,14 +169,25 @@ asserts the config layer derives the original hardcoded model exactly:
 So the rewrite is not a reinterpretation: it derives the old constants from
 sourced data and reproduces them exactly.
 
-## 13.5 Not yet migrated
+## 13.5 Network search
 
-The Stage-A network search (choosing pole positions rather than taking a
-lattice) still lives in the original `legacy/coverage_objectives.py` and
-`legacy/staged_core/`. For legendary the lattice is provably optimal at pitch 18
-(§12.3), so Stage A is not on the critical path; it becomes interesting again
-for mixed-quality builds, for planets with different cycles, or for tiles whose
-side is not a multiple of the pitch.
+Two paths exist.
+
+`network.build` picks the network *before* the packer runs, from
+`network.mode`: `explicit`, `lattice`, `auto`, or `cover` (a solved minimum set
+cover). A packing result is then conditional on that one network, and a minimum
+cover is not unique.
+
+`cpsat.build_joint` places the distributors and the buildings in one model, so
+the positions are searched with the packing. It fixes the distributor *counts*
+rather than minimising them, and is reached with `--search-substations N` /
+`--search-poles N`. See [15-status.md](15-status.md) §15.4.
+
+The full Stage-A search from the original code — which also minimises the
+network and carries the winding certificate for tileability — still lives in
+`legacy/coverage_objectives.py` and `legacy/staged_core/` and is not migrated.
+It matters for mixed-quality builds, planets with different cycles, and tiles
+whose side is not a multiple of the pitch.
 
 The dead Gurobi references catalogued in [09-known-issues.md](09-known-issues.md)
 are untouched by the rewrite — the new package does not import those modules.
@@ -241,13 +267,13 @@ within 1% of the final value appeared in well under a tenth of the total time.
 **Practical guidance.**
 
 * **Always set a time limit.** `--seconds 300` on the canonical 50x50 tile gives
-  an answer you can build. The default in `config/runs/legendary_50.toml` is
+  a buildable answer. The default in `config/runs/legendary_50.toml` is
   1800 s.
 * **Judge progress from the bound**, not the clock. If the gap is under ~0.5%
   the remaining time buys certainty, not power.
-* **Workers scale well up to about the core count.** `--workers 28` on 32 cores
-  is a reasonable maximum; CP-SAT's portfolio genuinely uses them, unlike the
-  HiGHS MIP the original used (see [10-parallel-and-gpu.md](10-parallel-and-gpu.md)).
+* **Workers scale well up to about the core count.** Set `--workers` a little
+  below it; CP-SAT's portfolio genuinely uses them, unlike the HiGHS MIP the
+  original used (see [10-parallel-and-gpu.md](10-parallel-and-gpu.md)).
 * **Do not run two large solves at once.** An earlier 50x50 run sharing the
   machine with a 54x54 run took over 600 s to reach a value the uncontended run
   found in 54 s.
@@ -264,7 +290,7 @@ solution and blueprint for each.
 
 ```bash
 uv run factorio-solar sweep --dry-run -v            # validate every job, solve nothing
-uv run factorio-solar sweep --seconds 900 --workers 28 -v \
+uv run factorio-solar sweep --seconds 900 -v \
     --out results/sweep --log-file results/sweep/sweep.log
 ```
 
@@ -362,6 +388,10 @@ Options worth knowing on `solve`:
 | `--fix-panels N` / `--fix-accumulators N` | turns optimisation into a feasibility question. When the arithmetic ceiling is already known this is dramatically faster - it resolved a 100x100 in 23 s that optimisation had not cracked in 18 minutes. |
 | `--exact-cover` | requires every tile used. Much stronger propagation, but only valid when a cover actually exists (the colour rule of §12.4 is a cheap necessary check). |
 | `--hint SOLUTION.JSON` | warm start, tiling a smaller solution across a larger grid. **Use with care** - a complete hint over ~19k booleans made CP-SAT grind on hint repair and produce zero incumbents. |
+| `--search-substations N` / `--search-poles N` | search the distributor positions jointly with the packing instead of fixing them first (§13.5). Either flag selects the joint model. |
+| `--search-allow-wrap` | with a searched network, let supply areas wrap the seam. The tile then needs a neighbour to be fully powered. |
+| `--relax-network` | drop the network and the power rule: asks only whether the counts physically fit. A relaxation, so INFEASIBLE here rules the target out for every network. Mutually exclusive with `--search-*`. |
+| `--colour-cuts` | add the colour-balance equations (§12.4) as redundant constraints. They prune anchor parities; they cannot refute a target alone. |
 | `--blueprint` | print a Factorio 2.0 blueprint string; `solve --output` also embeds it in the JSON. |
 | `-v` / `-vv` / `--log-file` | see §13.6. |
 

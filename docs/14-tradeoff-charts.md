@@ -41,7 +41,7 @@ Peak 24 885 kW at 237 panels. The striking feature is the **flat ridge**: the
 optimum holds across 10 to 15 poles. At legendary a medium pole costs one tile
 and powers 289, so network size is almost free until it displaces a panel. This
 is structurally different from the original chart, where 4-tile substations
-visibly cost power as you add them — at legendary the whole problem collapses
+visibly cost power as they are added — at legendary the whole problem collapses
 to "how many panels fit".
 
 ![Legendary trade-off, temporary roboport](images/tradeoff_legendary_nauvis_temp_roboport_dark.png)
@@ -63,15 +63,31 @@ Each cell stacks three numbers:
 ```
 
 A red outline marks the solver-verified optimum. Everything else is an **area
-bound** — it says what a mix could deliver *if it packs*. Whether it actually
-packs is a separate question answered by CP-SAT, and the two can disagree:
-25 000 kW is on the chart and is provably the ceiling, but no packing for it has
-been found (§15).
+bound**: what a mix delivers *if it packs*. Whether it packs is a separate
+question answered by CP-SAT, and the two can disagree. 25 000 kW is on the
+chart and is provably the ceiling; the packing exists once the network is
+relaxed away, and whether a buildable version exists is open — see
+[15-status.md](15-status.md) §15.3.
 
-## 14.4 Design notes
+## 14.4 The substation trade-off chart
+
+`tools/substation_tradeoff.py` answers the companion question: what does the
+network itself cost?
+
+```bash
+uv run python tools/substation_tradeoff.py   # writes light + dark PNGs to docs/images/
+```
+
+Every tile a distributor stands on is a tile no panel can use, so the network
+is drawn as waste rather than infrastructure. Each panel shows how much usable
+ground remains after a given network and the most power that ground could hold.
+The power figure is the same **area bound** as §14.3: it says what the leftover
+ground could deliver if it packs.
+
+## 14.5 Design notes
 
 The chart uses a single perceptually-uniform sequential ramp (viridis) rather
-than the original's blue→cyan→green, which is a two-hue rainbow — a sequential
-scale should be one hue light→dark so magnitude reads monotonically, and viridis
-is also colourblind-safe. Cell text switches between near-black and near-white
-by the cell's luminance so every label stays legible.
+than the original's blue→cyan→green two-hue rainbow. A sequential scale should
+be one hue light→dark so magnitude reads monotonically, and viridis is
+colourblind-safe. Cell text switches between near-black and near-white by the
+cell's luminance so every label stays legible.

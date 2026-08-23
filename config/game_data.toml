@@ -1,8 +1,10 @@
 # ---------------------------------------------------------------------------
 # Factorio game data.
 #
-# THIS FILE IS DATA, NOT CODE. Every number is traceable to a source; the loader
-# refuses any value with verified = false unless the run opts in.
+# THIS FILE IS DATA, NOT CODE. Values carrying source/quote are traceable to
+# them, and the loader refuses any value with verified = false unless the run
+# opts in. Bare scalars — entity footprints, quality levels — are human
+# verified and checked against the game.
 #
 # Research dossier and full quotes: docs/11-legendary-data.md
 # ---------------------------------------------------------------------------

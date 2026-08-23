@@ -1,6 +1,6 @@
 # 4. Entry points
 
-> **Legacy.** This document describes the *original* HiGHS/scipy pipeline, which
+> **Legacy.** This document describes the original HiGHS/scipy pipeline, which
 > now lives unmaintained under [`legacy/`](../legacy/README.md) and is kept for
 > provenance only. Its scripts must be run from inside `legacy/` because their
 > imports are relative to that directory. The maintained solver is the
@@ -17,19 +17,22 @@
 | `highspy` | `legacy/staged_core/highs_evaluators.py`, hence `legacy/staged_solver_highs.py` |
 
 `scipy.optimize.milp` is itself a HiGHS wrapper, so `scipy >= 1.9` is enough
-for the tutorial scripts; `highspy` is only needed for the staged search.
-There is no `requirements.txt`, no packaging, and no test suite.
+for the three tutorial scripts; `highspy` is needed only for the staged search.
+The `legacy/` tree carries no packaging metadata of its own and is not covered
+by the test suite; its dependencies are satisfied by the repository's
+`pyproject.toml`.
 
-All configuration is **module-level constants edited in place**, except the
-staged solver which is `argparse`-driven.
+Configuration is by module-level constants edited in place, except in the
+staged solver, which is `argparse`-driven.
 
 ## 4.1 `legacy/solve_system_highs_fixed_network.py` — Stage B
 
-Start here. Takes a fixed electric network and packs around it.
+Takes a fixed electric network and packs around it. This is the simplest of
+the four solvers.
 
 ```bash
 cd legacy
-python solve_system_highs_fixed_network.py
+uv run python solve_system_highs_fixed_network.py
 ```
 
 Knobs at the top of the file:
@@ -39,7 +42,7 @@ Knobs at the top of the file:
 | `grid` | 50 | tile side |
 | `thread_count` | 1 | max HiGHS threads |
 | `time_limit` | 100 | seconds |
-| `minimum_power` | 0 | lower bound on `z`; use it to discard weak networks instantly |
+| `minimum_power` | 0 | lower bound on `z`; a network whose LP bound falls below it is reported infeasible at once |
 | `network_path` | `legacy/support/sample_network.txt` | the fixed network |
 | `roboport_substitution_factor` | 0 | see §1.3 |
 
@@ -49,7 +52,7 @@ Flow: `utilities.load_solution(network_path, size=2*grid_area)` →
 and `best.png`, then `plt.show()`.
 
 With the shipped `sample_network.txt` (8 substations, 2 medium poles) the
-README reports about **8232 kW**.
+original `README.txt` reported about 8232 kW.
 
 ## 4.2 `legacy/solve_system_highs_stage_A.py` — Stage A
 
@@ -57,7 +60,7 @@ Generates networks for the above.
 
 ```bash
 cd legacy
-python solve_system_highs_stage_A.py
+uv run python solve_system_highs_stage_A.py
 ```
 
 | Name | Default | Meaning |
@@ -77,16 +80,16 @@ with `balance_medium_colors=True`, `use_medium_pole_obstacle_spacing=False`,
 Output: `results/stage_A_highs_<ts>/best_network.sol`, written as the two
 2500-length blocks that Stage B expects, with `# Substations` / `# Medium
 poles` counts in the header, plus `best_network.png` drawn with
-`plot_electric=True` so you see the supply areas.
+`plot_electric=True`, which draws the supply areas.
 
-README: expect a score of **8 to 8.5** in 300 s, which then feeds Stage B to
-about 8232 kW.
+The original `README.txt` reported a score of 8 to 8.5 in 300 s, which fed
+Stage B to about 8232 kW.
 
 ## 4.3 `legacy/solve_system_highs.py` — full A+B
 
 ```bash
 cd legacy
-python solve_system_highs.py
+uv run python solve_system_highs.py
 ```
 
 | Name | Default |
@@ -97,9 +100,9 @@ python solve_system_highs.py
 
 Calls `objectives.construct_restrictive_solver(grid, min_substations=None,
 max_substations=7, min_medium_poles=None, max_medium_poles=5, …)`. No time
-limit is set — it runs until HiGHS finishes. The author's warning stands:
-"you might be waiting for days until you see an incumbent, or weeks for more
-progress." Output layout is the same as §4.1 but under
+limit is set; it runs until HiGHS finishes. The original `README.txt` put the
+expected wait at days before a first incumbent and weeks for further progress
+on a single core. Output layout matches §4.1, under
 `results/restrictive_highs_<ts>/`.
 
 ## 4.4 `legacy/staged_solver_highs.py` — the staged search
@@ -109,9 +112,9 @@ Ctrl-C or until an exact target is found.
 
 ```bash
 cd legacy
-python staged_solver_highs.py                      # defaults, 20 workers
-python staged_solver_highs.py --workers 8 --output ../results/my_run
-python staged_solver_highs.py --output ../results/my_run   # resumes that dir
+uv run python staged_solver_highs.py                   # defaults, 20 workers
+uv run python staged_solver_highs.py --workers 8 --output ../results/my_run
+uv run python staged_solver_highs.py --output ../results/my_run  # resume
 ```
 
 Key arguments (defaults in parentheses):
@@ -119,7 +122,7 @@ Key arguments (defaults in parentheses):
 | Argument | Default | Effect |
 | --- | --- | --- |
 | `--coverage-root` | `legacy/staged_seeds/` | directory scanned recursively for `.sol` seeds |
-| `--seed-sol` | — | explicit seed path; repeatable; must be feasible under the current oracle or the run aborts |
+| `--seed-sol` | — | explicit seed path; repeatable; validated against the current oracle. The run aborts only if no seed at all survives validation |
 | `--workers` | 20 (`thread_count`) | proposal processes; evaluation splits this in half between bound and penalty |
 | `--population` | 96 | parents kept per generation |
 | `--parents` | 20 | parents expanded per generation |
@@ -139,24 +142,27 @@ Key arguments (defaults in parentheses):
 | `--seed` | random | RNG seed, recorded in `state.json` |
 | `--output` | `results/staged_highs_<ts>` | output/resume directory |
 
-`--workers` must be 1..32; several other validations live in `validate_args`.
+`validate_args` enforces the ranges: `--workers` in 1..32, `--radius` in 1..8,
+`--discovery-share` in 0..1, positive search sizes, nonnegative scan and
+generation limits, positive basin separation and solar penalty.
 
 **Resuming**: point `--output` at an existing run. The solver reloads
 `bound_penalty_progress.csv` and `state.json`, refuses to resume if
 `--solar-penalty` differs, and refuses if the stored model semantics differ
 from the current oracle's (`progress_matches_model_semantics`). Ctrl-C exits
-130 with a message telling you the exact command to resume.
+130 after printing the exact command that resumes the run.
 
-Outputs are described in §7.5.
+Outputs are described in [07-staged-search.md](07-staged-search.md) §7.7.
 
 ## 4.5 `legacy/plot_solution.py`
 
-Renders a solution and prints its blueprint string. Edit the top:
+Renders a solution and prints its blueprint string. Configured at the top of
+the file:
 
 ```python
 grid = 50
 solution_path = Path(__file__).resolve().parent / "support" / "sample_solution.sol"
-blueprint_string = None     # set this to plot a pasted blueprint instead
+blueprint_string = None     # a pasted blueprint string plots instead
 ```
 
 When `blueprint_string` is set, `solution_path` is ignored and the coordinates
@@ -168,17 +174,16 @@ in the plot title.
 This script loaded a `.sol`, converted it to coordinates and printed the
 blueprint string. Its default `solution_path = "render/solution_8358.sol"`
 pointed into the gitignored `render/` directory, so it failed out of the box,
-and nothing depended on it. The fork deleted it; §4.5 (`plot_solution.py`)
-prints a blueprint string too, and the maintained package has
+and nothing depended on it. The fork deleted it. `plot_solution.py` (§4.5)
+prints a blueprint string as well, and the maintained package has
 `factorio-solar blueprint`. See [09-known-issues.md](09-known-issues.md) §9.3.
 
 ## 4.7 The `legacy/staged_core` modules
 
-`legacy/staged_core/network_highs.py`, `legacy/staged_core/target_highs.py` and
-`legacy/staged_core/history_highs.py` used to have `main()` and
-`if __name__ == "__main__"` blocks. Every one of them referenced Gurobi symbols
-or refiner scripts that no longer exist in the repo, so the fork removed them —
-see [09-known-issues.md](09-known-issues.md) §9.1 and §9.2. All three are now
-library modules only, imported by `legacy/staged_solver_highs.py`.
-
-The supported way to run the staged search is `legacy/staged_solver_highs.py`.
+`legacy/staged_core/network_highs.py`, `legacy/staged_core/target_highs.py`
+and `legacy/staged_core/history_highs.py` once had `main()` and
+`if __name__ == "__main__"` blocks. Each referenced Gurobi symbols or refiner
+scripts absent from the repository, so the fork removed them — see
+[09-known-issues.md](09-known-issues.md) §9.1 and §9.2. All three are library
+modules only, imported by `legacy/staged_solver_highs.py`, which is the sole
+entry point to the staged search.

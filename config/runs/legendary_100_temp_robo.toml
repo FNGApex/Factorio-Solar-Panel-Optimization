@@ -2,13 +2,14 @@
 # the only gain is packing rounding across 4x the area (+0.21% expected).
 #
 # A roboport's logistic (orange) area is exactly 50x50 tiles, and two roboports
-# join the same logistic network when their areas touch. A 50x50 tile with one
-# central roboport is therefore the only geometry whose copies link up and
+# join the same logistic network when their areas touch. This tile is 2x2 such
+# cells, each with its own centred roboport, so its copies still link up and
 # stack indefinitely in every direction - which is what makes the blueprint
 # usable as an infinitely tileable, self-constructing power block.
 #
 # constraints.roboport_logistics makes this a validated constraint rather than
-# a convention: the loader rejects any other grid size or roboport placement.
+# a convention: the loader rejects any grid that is not a whole number of
+# 50x50 cells, and any roboport not centred in its cell.
 extends = "../game_data.toml"
 
 [run]

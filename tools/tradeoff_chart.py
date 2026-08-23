@@ -3,7 +3,7 @@
 Run:
     uv run python tools/tradeoff_chart.py
 
-Writes light and dark PNGs to results/. See docs/14-tradeoff-charts.md.
+Writes light and dark PNGs to docs/images/. See docs/14-tradeoff-charts.md.
 
 Original form: a 50x50 periodic tile.
 

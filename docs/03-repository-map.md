@@ -1,8 +1,8 @@
 # 3. Repository map
 
-The repository is a **fork**. The maintained code is the config-driven package
-in `src/factorio_solar/`; the original HiGHS/scipy pipeline it grew out of is
-preserved unmodified-in-spirit under `legacy/`.
+The repository is a fork. The maintained code is the config-driven package in
+`src/factorio_solar/`; the original HiGHS/scipy pipeline it grew out of is
+preserved under `legacy/`.
 
 ```
 .
@@ -26,11 +26,19 @@ preserved unmodified-in-spirit under `legacy/`.
 │   └── runs/                            run definitions (legendary_50.toml, …)
 │
 ├── tests/                               pytest suite
-│   ├── test_config.py
-│   ├── test_planets.py
-│   └── test_sweep.py
+│   ├── test_config.py                   config loading and verification rules
+│   ├── test_joint.py                    joint network+packing model
+│   ├── test_planets.py                  per-planet power arithmetic
+│   ├── test_roboport_substitution.py    roboport crediting
+│   └── test_sweep.py                    sweep job planning and reporting
 │
-├── docs/                                this documentation set (01–13)
+├── tools/                               standalone analysis scripts
+│   ├── substation_tradeoff.py
+│   └── tradeoff_chart.py
+│
+├── blueprints/                          committed blueprint strings
+│
+├── docs/                                this documentation set (01–15)
 │
 ├── results/                             solver output — gitignored, local only
 │
@@ -81,10 +89,9 @@ legacy/
     └── sample_solution.sol              a full Stage-B solution to plot
 ```
 
-`print_blueprint.py` used to sit alongside `plot_solution.py`. It was deleted
-during the fork's cleanup — its default path pointed into a gitignored
-directory, so it could never run as shipped (see
-[09-known-issues.md](09-known-issues.md)).
+`print_blueprint.py` once sat alongside `plot_solution.py`. The fork deleted
+it: its default path pointed into a gitignored directory, so it could not run
+as shipped (see [09-known-issues.md](09-known-issues.md) §9.3).
 
 ## 3.2 Legacy module dependency graph
 
@@ -112,23 +119,22 @@ staged_solver_highs ──> staged_core.history_highs                         �
 imports `objectives.construct_matrix_coverage_fixed_network` to build its
 reusable Stage-B LP.
 
-The new package imports **nothing** from `legacy/`; the two trees are fully
-independent.
+The maintained package imports nothing from `legacy/`; the two trees are
+fully independent.
 
-## 3.3 A gotcha about `parameters.GRID_SIZE` (legacy only)
+## 3.3 `parameters.GRID_SIZE` is captured at import time (legacy only)
 
-`legacy/support/utilities.py` binds `parameters.GRID_SIZE` as a **default argument
-value** in several helpers (`block_indices`, `circle_indices`,
-`wrapped_block_counts`, `wrapped_distance`, `index_grid`, …). Default
-arguments are evaluated at import time, so mutating `parameters.GRID_SIZE`
-after import does **not** change those defaults. Every entry script therefore
-sets `parameters.GRID_SIZE = grid` before constructing anything, and all
-model constructors pass `grid` explicitly rather than relying on the default.
-If you add a helper call without the explicit `grid` argument, it silently
-uses 50.
+`legacy/support/utilities.py` binds `parameters.GRID_SIZE` as a default
+argument value in several helpers (`block_indices`, `circle_indices`,
+`wrapped_block_counts`, `wrapped_distance`, `index_grid`, …). Default arguments
+are evaluated at import time, so mutating `parameters.GRID_SIZE` after import
+does not change those defaults. Every entry script therefore sets
+`parameters.GRID_SIZE = grid` before constructing anything, and every model
+constructor passes `grid` explicitly. A helper call that omits the explicit
+`grid` argument silently uses 50.
 
-The new package has no such global: the grid comes from the run's TOML config
-and is threaded through explicitly.
+The maintained package has no such global: the grid comes from the run's TOML
+config and is threaded through explicitly.
 
 ## 3.4 What each file is for, in one line
 
@@ -136,7 +142,7 @@ and is threaded through explicitly.
 
 | File | Purpose |
 | --- | --- |
-| `src/factorio_solar/cli.py` | Argument parsing and dispatch for the five subcommands. |
+| `src/factorio_solar/cli.py` | Argument parsing and dispatch for the five subcommands (`config`, `solve`, `sweep`, `plot`, `blueprint`). |
 | `src/factorio_solar/config.py` | Loads `game_data.toml` and a run TOML; refuses game numbers that carry no source annotation. |
 | `src/factorio_solar/geometry.py` | Grid size, building footprints, periodic (toroidal) index arithmetic. |
 | `src/factorio_solar/network.py` | Supply/connection areas, reachability, and the periodic-linking conditions. |
@@ -145,6 +151,7 @@ and is threaded through explicitly.
 | `src/factorio_solar/plot.py` | Renders a solution, optionally with periodic neighbours and supply areas. |
 | `src/factorio_solar/sweep.py` | Runs every planet x quality preset in turn and collects the results. |
 | `src/factorio_solar/runlog.py` | Verbosity levels, phase progress, optional full debug log file. |
+| `tools/substation_tradeoff.py`, `tools/tradeoff_chart.py` | Standalone analysis scripts behind [14-tradeoff-charts.md](14-tradeoff-charts.md). |
 | `config/game_data.toml` | Every game constant with its source; the single place numbers live. |
 | `config/runs/*.toml` | One file per run: grid, planet, qualities, building budgets, solver limits. |
 

@@ -1,6 +1,7 @@
-# The optimal legendary tile: 18x18 with a single legendary medium electric pole.
+# A 36x36 period on the optimal 18x18 pole pitch: 2x2 copies of the 18x18
+# tile solved as one period, so the solver may pack across the cell seams.
 #
-# Why 18x18 with one 1x1 pole:
+# Why pitch 18 with one 1x1 pole:
 #   * a legendary medium pole supplies 17x17 and reaches 19 tiles of wire
 #   * spacing 18 leaves 1-wide unpowered stripes, and no 2x2 or 3x3 building
 #     fits inside a 1-wide stripe, so every placement still touches power

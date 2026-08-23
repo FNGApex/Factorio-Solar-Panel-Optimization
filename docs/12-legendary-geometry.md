@@ -98,23 +98,22 @@ pitch 19: rejected - pitch 19 leaves a 2-tile unpowered gap between medium_pole
           (supply area 17); use pitch <= 18
 ```
 
-This says a tile side that is a *multiple of 18* admits a perfectly uniform
-lattice. 50 is not a multiple of 18 — but that does **not** rule out a 50x50
-tile, and an earlier draft of this document was wrong to say it did.
+A tile side that is a *multiple of 18* admits a perfectly uniform lattice. 50
+is not a multiple of 18, which does **not** rule out a 50x50 tile: a uniform
+pitch is sufficient, not necessary. The coverage argument requires only that
+**every** gap between consecutive poles, along each axis independently, is at
+most 1 tile. A non-uniform pitch satisfies that.
 
-A uniform pitch is sufficient, not necessary. What the coverage argument
-actually requires is that **every** gap between consecutive poles, along each
-axis independently, is at most 1 tile. A non-uniform pitch does that just as
-well. On a 50-tile axis, poles at rows `{0, 17, 34}` give pitches `17, 17, 16`
-— gaps of `0, 0, -1`, i.e. no unpowered gap at all, and every pitch is inside
-the wire reach of 19.
+On a 50-tile axis, poles at rows `{0, 17, 34}` give pitches `17, 17, 16` — gaps
+of `0, 0, -1`, so no unpowered gap at all, and every pitch is inside the wire
+reach of 19.
 
 So a 50x50 tile is covered by **9 poles** on the product set
 `{0,17,34} x {0,17,34}`. Nine is the area-minimum: 8 poles could power at most
 `8 x 17 x 17 = 2312 < 2500` tiles even with no overlap at all.
 
-**Nine is not achievable in practice, though**, because the network also has to
-avoid the roboport - see 12.6c. The real minimum is **10**.
+**Nine is not achievable**, because the network must also avoid the roboport.
+The real minimum is **10**.
 
 That arrangement also passes the colour rule of 12.4: its colour counts are
 `m = (4, 2, 2, 1)`, so `m0-m3 = 3` and `m1-m2 = 0`, both divisible by 3.
@@ -131,7 +130,13 @@ exactly a quarter of the tiles. Then:
 | 2x2 accumulator, 2x2 substation | one tile of each colour — neutral |
 | 4x4 roboport | four of each colour — neutral |
 | 3x3 solar panel | `(4,2,2,1)` permuted by its anchor colour |
-| 1x1 medium pole | one tile of its own colour |
+| any leftover 1x1 tile | one tile of its own colour |
+
+A leftover tile is any tile no building covers. A medium pole and bare ground
+count identically — both are 1x1 of their own colour — so the balance is over
+all leftover tiles, not over poles alone. `_add_colour_cuts` in
+`backends/cpsat.py` encodes it that way; counting only poles made the
+proven-optimal 18x18 report INFEASIBLE.
 
 Writing the four colour balances and subtracting them pairwise gives
 
@@ -149,11 +154,29 @@ tile size, on any colour — `m0-m3` or `m1-m2` is +/-1. Verified directly: the
 18x18 single-pole exact-cover model is INFEASIBLE.
 
 A colour-legal pole count (e.g. 9 poles on one colour, `m = (9,0,0,0)`) passes
-the test, but the 54x54 exact-cover model is *still* infeasible — proved by
-CP-SAT in 3.2 s. The colour rule is necessary, not sufficient; some finer
-local obstruction around isolated 1x1 holes also applies. **So the legendary
-tile should not demand an exact cover.** A handful of wasted tiles is the
-price, and it is a fixed cost, not a proportional one.
+the test, but that 54x54 exact-cover model is *still* infeasible — proved by
+CP-SAT in 3.2 s. So the colour rule is necessary, not sufficient. What that
+single result shows is that colour legality does not carry an exact cover for
+that network; it does not establish a general obstruction around isolated 1x1
+holes. Exact covers with scattered 1x1 pole holes do exist: with the network
+searched rather than fixed, a 50x50 tile with 1 substation and 9 poles covers
+all 2 500 tiles exactly (§12.8). **The legendary tile should nonetheless not
+demand an exact cover by default.** A handful of wasted tiles is the price, and
+it is a fixed cost, not a proportional one.
+
+### Two limits of the argument
+
+The rule is mod 2, and that is what makes it safe here. **A mod-3 row or column
+argument is not valid on a 50-wide periodic grid**: a 3x3 panel that wraps the
+seam splits across rows `48, 49, 0`, which breaks the residue bookkeeping. The
+mod-2 colouring survives the wrap precisely because 50 is even, so a wrapping
+footprint keeps its parities.
+
+The rule also has limited cutting power at the interesting target. With 13
+leftover tiles there are **60** vectors `(m0,m1,m2,m3)` summing to 13 that
+satisfy both congruences, so the rule cannot refute 25 000 kW; it only prunes
+anchor parities. `solve --colour-cuts` adds the two balance equations as
+redundant constraints for that pruning.
 
 ---
 
@@ -177,8 +200,8 @@ proportion, so larger tiles amortise it and approach the ceiling.
 
 ### Against the published state of the art
 
-The literature search found only five published quality/legendary solar
-blueprints, and **none uses the correct 0.3528 ratio**:
+Of the published quality/legendary solar blueprints found, **none uses the
+correct 0.3528 ratio**:
 
 | design | tiles | panels | accum | kW/tile | % of ceiling | note |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -237,15 +260,14 @@ that builds itself, and it is the same trade the original 8316 kW design made.
 
 ## 12.6b Torus coverage is not standalone coverage
 
-A bug found by placing the blueprint in game, worth recording because the model
-was *not* wrong — it was answering a slightly different question.
+The model was not wrong here; it was answering a different question.
 
 The first shipped layout put its nine poles at `{0,17,34} x {0,17,34}`. On the
 torus that covers every tile: columns 43-49 are powered by the pole at column 0
 *wrapping around the seam*. That wrap is real once the neighbouring tile
-exists, so the infinite tiling is correctly powered — which is exactly what was
-observed: the farm worked when tiled, but a freshly placed tile showed
-unpowered panels along its right and bottom edges.
+exists, so the infinite tiling is correctly powered. That matched what the game
+showed: the farm worked when tiled, but a freshly placed tile had unpowered
+panels along its right and bottom edges.
 
 ```
 poles {0,17,34}  columns unpowered without a neighbour: 43 44 45 46 47 48 49
@@ -264,18 +286,21 @@ The fix costs nothing. Anchoring the first supply window flush with tile 0
 
 `network.contained_positions()` computes this, `network.unpowered_tiles(...,
 wrap=False)` checks it, and `network.mode = "auto"` applies it by default via
-`self_contained = true`. Four tests cover it, including one that reproduces the
-original failure so the regression cannot return.
+`self_contained = true`. Tests cover it, including one that reproduces the
+original failure so the regression cannot return. The joint model ([15-status.md](15-status.md) §15.4)
+enforces the same rule unless `--search-allow-wrap` is passed.
 
-The general lesson: a periodic model must be explicit about *which* wrapped
-quantities are physical. Building footprints may legitimately straddle the seam
-(the neighbour leaves those tiles empty), but **supply areas may not**, unless
-you only ever intend to place the tile with all its neighbours present.
+A periodic model must be explicit about *which* wrapped quantities are
+physical. Building footprints may straddle the seam, because the neighbour
+leaves those tiles empty. **Supply areas may not**, unless the tile is only
+ever placed with all its neighbours present.
 
 ## 12.7 The recommended tile
 
-**50x50, one central legendary roboport at (23,23), nine legendary medium
-poles at `{0,17,34} x {0,17,34}`.**
+**50x50, one central legendary roboport at (23,23), ten legendary medium poles
+from the minimum set cover** (`network.mode = "cover"`; the solved positions
+are in `results/legendary_50.json`). Nine poles cover the area but cannot avoid
+the roboport (§12.3).
 
 Reproduce with:
 
@@ -306,8 +331,9 @@ exactly 50x50; only that pitch lets roboport networks link up and tile
 indefinitely.
 ```
 
-`36x36` and `54x54` remain in `config/runs/` as unconstrained reference points
-for measuring how much the logistics requirement costs — not as candidates.
+`legendary_36.toml` and `legendary_54.toml` remain in `config/runs/` as
+unconstrained reference points for measuring what the logistics requirement
+costs, not as candidates.
 
 
 ---
@@ -343,22 +369,41 @@ reach - but only if it is 9 pure poles, since a substation yields 196 per tile
 proven not to exist. So `p=239, a=81` is unreachable and 25 000 stands as the
 ceiling.
 
-No packing for 239 panels has been found; a 1 200 s feasibility run returned
-UNKNOWN. See [15-status.md](15-status.md).
+No buildable packing for 239 panels has been found. With the network and the
+power rule dropped entirely (`solve --relax-network`), 239 panels + 80
+accumulators is **feasible and proven optimal at 25 000 kW in 350 s**, using
+2 487 of 2 500 tiles. That is a relaxation — the 13 leftover tiles are not
+required to power anything — so it exhibits no buildable tile. It does show the
+packing is not the obstacle. The open question is whether a 239-panel packing
+exists whose 13 leftover tiles also form a working network. See
+[15-status.md](15-status.md).
 
-### The substation swap, tested and refuted
+### The substation swap
 
 Spending the 3 spare tiles by replacing one pole with a substation
 (1 sub + 9 poles = 13 tiles) makes 239 + 80 an *exact* cover of all 2 500
-tiles. The idea has a real motivation: a 2x2 substation is an obstacle aligned
-with the accumulator footprint, whereas ten scattered 1x1 poles fragment the
-grid against 3x3 and 2x2 pieces.
+tiles. The motivation: a 2x2 substation is an obstacle aligned with the
+accumulator footprint, whereas ten scattered 1x1 poles fragment the grid
+against 3x3 and 2x2 pieces.
 
-It does not work. The first covering network found violated the colour rule
-(`m = (1,2,1,5)`, `m0-m3 = 2 mod 3`), which disqualifies an exact cover
-instantly. Re-solving the cover *with the colour rule as a constraint* gave a
-legal network - substation at (35,35), pole colours `(1,2,2,4)` - and the
-packing was proven **INFEASIBLE in 2.95 s**. Going from 3 spare tiles to 0 made
-the problem strictly harder, as an exact cover always does.
+The first covering network found violated the colour rule (`m = (1,2,1,5)`,
+`m0-m3 = 2 mod 3`), which disqualifies an exact cover instantly. Re-solving the
+cover *with the colour rule as a constraint* gave a legal network — substation
+at (35,35), pole colours `(1,2,2,4)` — and the 239-panel packing on it was
+proven **INFEASIBLE in 2.95 s**.
 
-Kept as `config/runs/legendary_50_mixed.toml` so the refutation is reproducible.
+That refutes the hand-placed network, not the shape. Searching the positions
+jointly with the packing instead of fixing them first,
+
+```bash
+uv run factorio-solar solve config/runs/legendary_50_mixed.toml \
+    --search-substations 1 --search-poles 9 --exact-cover -v
+```
+
+yields an **exact cover of all 2 500 tiles** with the same 1 substation + 9
+poles: 183 panels, 206 accumulators, 19 215 kW. Exact covers with a substation
+exist. The 2.95 s INFEASIBLE was a property of the placement, and a minimum
+cover is not unique, so any negative result on a fixed network is conditional
+on that network.
+
+Kept as `config/runs/legendary_50_mixed.toml`.

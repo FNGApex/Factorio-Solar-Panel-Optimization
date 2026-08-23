@@ -1,16 +1,13 @@
 # 9. Known issues and rough edges
 
-Found by reading the source. Items were originally recorded as static-analysis
-findings against commit `0192460`, before the code was moved into `legacy/`.
+Static-analysis findings against commit `0192460`, before the code was moved
+into `legacy/`. None of them concern `src/factorio_solar/`.
 
-Several of them have since been **resolved by deletion** during the fork's
-cleanup: the offending code was provably unreachable from any working entry
-point, so it was removed rather than repaired. Those entries are kept, and
-marked RESOLVED, because the record of what was wrong is worth more than a
-tidy list. Line numbers in resolved entries refer to the pre-cleanup code and
-are recoverable from git history.
-
-Items that are still live are marked OPEN.
+Several were **resolved by deletion**: the offending code was unreachable from
+any working entry point, so it was removed rather than repaired. Those entries
+are marked RESOLVED and kept as a record of the defect. Line numbers in
+resolved entries refer to the pre-cleanup code and are recoverable from git
+history. Live items are marked OPEN.
 
 ## 9.1 Dead Gurobi references — RESOLVED (removed)
 
@@ -90,17 +87,16 @@ The maintained package emits blueprints with `factorio-solar blueprint`.
 
 ## 9.4 Silent `None` return — RESOLVED (removed)
 
-`objectives.construct_packing_problem` printed `"Numbers not adding up to
+`legacy/objectives.construct_packing_problem` printed `"Numbers not adding up to
 square area"` and returned `None` when the requested counts did not tile the
 area. Callers unpacking the 8-tuple got a `TypeError` several lines later
 instead of a clear error. The constructor was unreachable and was deleted.
 
 ## 9.5 `construct_prefix_coverage_system` was self-declared broken — RESOLVED (removed)
 
-Its own docstring said so, and nothing called it. It had been kept as
-documentation of the prefix-sum coverage idea; that idea is now documented in
-[05-stage-b-objectives.md](05-stage-b-objectives.md) §5.3 instead, and the code
-was deleted.
+Its own docstring said so, and nothing called it. The prefix-sum coverage idea
+it documented is described in [05-stage-b-objectives.md](05-stage-b-objectives.md)
+§5.3 instead; the code was deleted.
 
 ## 9.6 Import-time default arguments — OPEN (legacy only)
 
@@ -109,7 +105,8 @@ was deleted.
 `wrapped_block_counts`, `electric_coverage`, `prune_electric_network`,
 `wrapped_distance`, `index_grid`, `circle_indices_mixed_offsets`). Reassigning
 `parameters.GRID_SIZE` after import does not change them. Every current call
-site passes `grid` explicitly, but the trap is live for new code. See §3.2.
+site passes `grid` explicitly, but the trap is live for new code. See
+[03-repository-map.md](03-repository-map.md) §3.2.
 
 ## 9.7 `plot_solar_array` signature drift — RESOLVED (removed)
 
@@ -122,13 +119,13 @@ correctly and is the function everything actually uses, so the cleanup deleted
 
 ## 9.8 `min_power=np.inf` default — OPEN (legacy only)
 
-`objectives.construct_matrix_coverage_fixed_network` defaults `min_power` to
+`legacy/objectives.construct_matrix_coverage_fixed_network` defaults `min_power` to
 `np.inf`, which sets `lb[z] = inf` and makes the model trivially infeasible.
-Both real callers override it, but the default is a footgun.
+Both real callers override it, but the default is a trap for new call sites.
 
 ## 9.9 Unused parameters — OPEN (legacy only)
 
-`parameters.ROBOPORT_NUMBER` and `parameters.SUBSTATION_MAX` are marked
+`legacy/parameters.ROBOPORT_NUMBER` and `legacy/parameters.SUBSTATION_MAX` are marked
 `# NOT CURRENTLY USED` and are indeed unreferenced; roboport counts and
 substation caps are hardcoded or passed as arguments instead.
 
@@ -138,8 +135,8 @@ This was true of the original flat repository. The fork adds `pyproject.toml`
 (a `uv` project exposing the `factorio-solar` script), a committed `uv.lock`,
 and a `pytest` suite under `tests/` — run it with `uv run pytest -q`.
 
-It remains true of `legacy/` itself: nothing under `legacy/` is covered by a
-test. Its closest thing to a self-check is
+It remains true of `legacy/` itself: nothing there is covered by a test. Its
+closest thing to a self-check is
 `legacy/support/utilities.validate_warm_start(...)`, which prints bounds /
 integrality / constraint violations for a candidate vector, and
 `network_highs.validate_binary_roundtrip`, which is still run on every seed and
@@ -151,7 +148,7 @@ before every solution write.
 50 and 100:
 
 - roboport roots are hardcoded (`1173`; `2323`/`7373`),
-- `coverage_objectives` raises `"Roboport clearance restrictions are defined
+- `legacy/coverage_objectives.py` raises `"Roboport clearance restrictions are defined
   only for grid=50 or grid=100"`,
 - the entire `legacy/staged_core` package hardcodes `GRID = 50`, `EXACT_SUBSTATIONS =
   5`, `EXACT_MEDIUMS = 10`, `TARGET_SOLAR = 198`, `TARGET_ACCUMULATORS = 168`.
