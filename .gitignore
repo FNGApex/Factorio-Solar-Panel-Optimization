@@ -1,18 +1,40 @@
+# --- Python ---
 __pycache__/
 *.py[cod]
+*.egg-info/
+build/
+dist/
+
+# --- Environments and tool caches ---
 .venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# NOTE: uv.lock is deliberately NOT ignored — it is committed.
+
+# --- Editors ---
 .vscode/
 .idea/
+*.swp
+
+# --- Secrets and licences ---
 .env
 .env.*
 *.lic
 *.pem
 *.key
-old/
 
-# Solver output is local and can become very large.
+# --- Local output ---
+# Solver output (JSON, logs, blueprints, plots) is local and can become large.
 results/
-
 # Rendering scripts, source runs, and generated frames are local-only.
 render/
 render_*.py
+# Scratch area for superseded experiments.
+old/
+
+# --- OS cruft ---
+.DS_Store
+Thumbs.db

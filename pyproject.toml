@@ -1,0 +1,35 @@
+[project]
+name = "factorio-solar"
+version = "0.2.0"
+description = "Configuration-driven MILP/CP-SAT optimizer for periodic Factorio solar arrays, with quality (Space Age) support."
+readme = "README.md"
+authors = [
+    { name = "Apex", email = "dr.gorodnov@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "ortools>=9.10",
+    "highspy>=1.7",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+gpu = ["cupy-cuda12x>=13.0"]
+
+[project.scripts]
+factorio-solar = "factorio_solar.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "factorio_solar"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

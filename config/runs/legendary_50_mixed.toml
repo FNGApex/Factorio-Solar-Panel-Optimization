@@ -1,0 +1,60 @@
+# Temporary-roboport variant of the canonical 50x50 problem.
+#
+# A roboport's logistic (orange) area is exactly 50x50 tiles, and two roboports
+# join the same logistic network when their areas touch. A 50x50 tile with one
+# central roboport is therefore the only geometry whose copies link up and
+# stack indefinitely in every direction - which is what makes the blueprint
+# usable as an infinitely tileable, self-constructing power block.
+#
+# constraints.roboport_logistics makes this a validated constraint rather than
+# a convention: the loader rejects any other grid size or roboport placement.
+extends = "../game_data.toml"
+
+[run]
+name = "legendary_50_mixed"
+allow_unverified = false
+
+[constraints]
+roboport_logistics = true
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "legendary"
+accumulator = "legendary"
+substation  = "legendary"
+medium_pole = "legendary"
+roboport    = "legendary"
+
+[roboports]
+# a 4x4 roboport anchored at (23,23) spans 23..26, centred on tile 25
+#
+# The roboport is only needed while the farm builds itself. Once built it
+# can be removed and its 16 tiles refilled with exactly 4 accumulators
+# (4 x 2x2 = 16), so it is credited as 4 accumulators of storage. This is
+# a modelling choice about how the blueprint is used, not a game constant,
+# which is why it lives in the run config rather than game_data.toml.
+accumulator_substitution = 4.0
+positions = [[23, 23]]
+
+[network]
+# One substation replacing one pole. The 2x2 substation is an obstacle ALIGNED
+# with the accumulator footprint, where a 1x1 pole fragments the grid against
+# 3x3 and 2x2 pieces - the hypothesis is that this packs better.
+#
+# 13 network tiles instead of 10 spends the 3 spare tiles exactly, making
+# 239 panels + 80 accumulators an EXACT cover of all 2500 tiles. The pole
+# colours are (1,2,2,4), so m0-m3 = -3 and m1-m2 = 0: both divisible by 3,
+# which an exact cover requires.
+mode = "explicit"
+substations = [[35, 35]]
+medium_poles = [[3, 25], [6, 41], [8, 8], [13, 42], [20, 25], [25, 0], [25, 17], [41, 1], [41, 13]]
+
+[solver]
+backend = "cpsat"
+workers = 30
+time_limit_s = 1800.0
+log = false

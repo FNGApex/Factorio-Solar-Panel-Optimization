@@ -1,0 +1,44 @@
+# The optimal legendary tile: 18x18 with a single legendary medium electric pole.
+#
+# Why 18x18 with one 1x1 pole:
+#   * a legendary medium pole supplies 17x17 and reaches 19 tiles of wire
+#   * spacing 18 leaves 1-wide unpowered stripes, and no 2x2 or 3x3 building
+#     fits inside a 1-wide stripe, so every placement still touches power
+#   * 18 <= 19, so the pole wires to its own periodic images on both axes
+#   * network cost is 1 tile in 324 - the cheapest coverage available at any
+#     quality, beating a legendary substation's 4 tiles per 784
+extends = "../game_data.toml"
+
+[run]
+name = "legendary_36"
+allow_unverified = false
+
+[grid]
+rows = 36
+cols = 36
+periodic = true
+
+[quality]
+solar_panel = "legendary"
+accumulator = "legendary"
+substation  = "legendary"
+medium_pole = "legendary"
+roboport    = "legendary"
+
+[roboports]
+positions = []
+
+[targets]
+solar = 0
+accumulators = 0
+
+[network]
+mode = "lattice"
+entity = "medium_pole"
+pitch = 18
+
+[solver]
+backend = "cpsat"
+workers = 16
+time_limit_s = 300.0
+log = false

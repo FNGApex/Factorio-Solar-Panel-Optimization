@@ -1,0 +1,61 @@
+# Temporary-roboport variant of the canonical 50x50 problem.
+#
+# A roboport's logistic (orange) area is exactly 50x50 tiles, and two roboports
+# join the same logistic network when their areas touch. A 50x50 tile with one
+# central roboport is therefore the only geometry whose copies link up and
+# stack indefinitely in every direction - which is what makes the blueprint
+# usable as an infinitely tileable, self-constructing power block.
+#
+# constraints.roboport_logistics makes this a validated constraint rather than
+# a convention: the loader rejects any other grid size or roboport placement.
+extends = "../game_data.toml"
+
+[run]
+name = "legendary_50_temp_robo"
+allow_unverified = false
+
+[constraints]
+roboport_logistics = true
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "legendary"
+accumulator = "legendary"
+substation  = "legendary"
+medium_pole = "legendary"
+roboport    = "legendary"
+
+[roboports]
+# a 4x4 roboport anchored at (23,23) spans 23..26, centred on tile 25
+#
+# The roboport is only needed while the farm builds itself. Once built it
+# can be removed and its 16 tiles refilled with exactly 4 accumulators
+# (4 x 2x2 = 16), so it is credited as 4 accumulators of storage. This is
+# a modelling choice about how the blueprint is used, not a game constant,
+# which is why it lives in the run config rather than game_data.toml.
+accumulator_substitution = 4.0
+positions = [[23, 23]]
+
+[network]
+# Solved as a minimum set cover, not assumed as a lattice.
+#
+# Two rules a regular lattice cannot satisfy at once here:
+#   * every tile must be powered WITHOUT the toroidal wrap, or a standalone
+#     tile has dark edges until a neighbour is placed;
+#   * no pole may sit inside the roboport.
+# On a 50-tile axis a 3-pole grid is forced onto row/column 24 or 25, which is
+# inside a roboport spanning 23..26 - so the lattice always collides. The
+# minimum cover that avoids it needs 10 poles, one more than the lattice, and
+# costs nothing in power because the panel count still binds.
+mode = "cover"
+entity = "medium_pole"
+
+[solver]
+backend = "cpsat"
+workers = 30
+time_limit_s = 1800.0
+log = false

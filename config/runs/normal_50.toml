@@ -1,0 +1,40 @@
+# Reproduces the original repository problem exactly: 50x50 periodic tile,
+# all-normal quality, one central roboport. Used as the regression baseline.
+extends = "../game_data.toml"
+
+[run]
+name = "normal_50"
+# The original constants are inherited from the pre-quality codebase and are
+# still being confirmed against sources; see docs/11-legendary-data.md.
+allow_unverified = false
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "normal"
+accumulator = "normal"
+substation  = "normal"
+medium_pole = "normal"
+roboport    = "normal"
+
+[roboports]
+positions = [[23, 23]]
+
+[targets]
+# 0 means "let the solver decide"
+solar = 0
+accumulators = 0
+
+[network]
+mode = "lattice"
+entity = "substation"
+pitch = 25
+
+[solver]
+backend = "cpsat"
+workers = 16
+time_limit_s = 600.0
+log = true

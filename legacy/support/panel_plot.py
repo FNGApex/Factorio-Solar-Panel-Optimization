@@ -2,34 +2,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 
-def plot_solar_array(size, solar_coords, acc_coords, subs_coords, robo_coords, pole_coords = None):
-
-    fig, ax = plt.subplots()
-    fig.set_size_inches(10, 10)
-
-    ax.grid(visible=True)
-    ax.set_xticks(np.linspace(0, size, size + 1))
-    ax.set_yticks(np.linspace(0, size, size + 1))
-    ax.tick_params(labelbottom=False, labelleft=False)
-    ax.tick_params(axis='both', which='both', length=0)
-    ax.set_xlim(0, size)
-    ax.set_ylim(0, size)
-    ax.set_axisbelow(True)
-    ax.set_aspect('equal')
-    ax.add_patch(patches.Rectangle((0, 0), size, size,  linewidth = 2, edgecolor = 'k', facecolor = 'none'))
-
-
-    add_structure(ax, solar_coords, 3, (0.4666, 0.7098, 0.9961))
-    add_structure(ax, acc_coords, 2, (0.2, 0.7, 0.3))
-    add_structure(ax, subs_coords, 2, (0.6, 0.65, 0.7))
-    add_structure(ax, robo_coords, 4, (0.6, 0.1, 0.3) )
-
-    if pole_coords is not None:
-        add_structure(ax, pole_coords, 1, (1.0, 0.7, 0.3) )    
-
-    plt.show()
-
-    return fig, ax
 
 def plot_solar_array_periodic(size, solar_coords, acc_coords, subs_coords, robo_coords, pole_coords=None, electric_network=None, plot_electric = False):
 

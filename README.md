@@ -1,64 +1,166 @@
 # Factorio Solar Panel Optimization
 
-Hi!
+**This repository is a fork.** It began as
+[a MILP optimizer for a 50x50 periodic Factorio solar tile](#the-original-project),
+and it is now a configuration-driven, quality-aware CP-SAT solver for the same
+problem. The original code is preserved, unmaintained, under
+[`legacy/`](legacy/README.md), and the original licence and attribution are
+kept in full.
 
-As I mentioned in the video, this code is not the cleanest you will ever see,
-but you can probably figure out how it works. Just in case, I'm leaving this as
-a quick guideline on how to run your first optimization.
+## The problem
 
-## Useful files
+Find the densest **periodic 50x50 tile** of a Factorio solar farm: solar panels
+and accumulators, plus the electric network that powers them, arranged so that
+copies of the tile stitch together seamlessly in every direction.
 
-- [`parameters.py`](parameters.py) holds most of the main problem constants. You
-  probably do not want to touch this too much.
-- [`plot_solution.py`](plot_solution.py) can take either a path string or a
-  blueprint string and plot the panel just as you see in the video.
-- [`print_blueprint.py`](print_blueprint.py) just prints out a blueprint from a
-  path. I left that just so you can see how the blueprint parser works.
+The 50x50 grid is fixed, and that is not an arbitrary choice. A roboport's
+logistic area is **exactly 50x50 tiles**, and two roboports join the same
+logistic network when their areas touch. So a 50x50 tile with one central
+roboport is the only geometry whose copies link into one continuous logistic
+network — which is what makes the result usable as an infinitely tileable,
+self-constructing power block rather than a pretty screenshot.
 
-## Main solvers
+## The original project
 
-### [`solve_system_highs_fixed_network.py`](solve_system_highs_fixed_network.py)
+The original solved this as a mixed-integer linear program over binary
+placement variables, split into a Stage A that chose the electric network and a
+Stage B that packed the leftover floor, solved with HiGHS through
+`scipy.optimize.milp` and `highspy`. Its headline result, at **normal quality**,
+is a tile producing **8316 kW**: 198 solar panels, 168 accumulators, 5
+substations, 10 medium poles and 1 roboport, an exact cover of all 2500 tiles.
 
-This is what you want to start with. It takes in a fixed electric network, and
-I left one pretty good one for you to use. The optimization is limited to just
-100 seconds, and you should see results right away, which you can plot with
-`plot_solution.py`. This is what I call a Stage B solver: it takes in a network
-and solves the packing around it.
+That code still works. It lives in [`legacy/`](legacy/README.md) and must be run
+from inside that directory; its README says what runs, what was removed and why.
 
-### [`solve_system_highs_stage_A.py`](solve_system_highs_stage_A.py)
+## What this fork changes
 
-This is a Stage A solver, so you can generate your own networks. It is currently
-set to run for only 300 seconds, just so you can see how it works. The score is
-the number of tiles used by the network divided by 4, so it can be interpreted
-as the number of substations. If you run it as is, you should be able to get an
-8 to 8.5 result, which you can then plug into the previous fixed-network solver
-to get an easy 8232 kW solution.
+- **External TOML configuration.** No game constants live in code. A run is a
+  file: grid, planet, per-entity quality, roboport placement, network mode,
+  solver limits. See `config/runs/legendary_50.toml`.
+- **Sourced and verified game data.** `config/game_data.toml` carries every
+  number together with its source URL and the quoted text it came from. The
+  loader **refuses** any value marked `verified = false` unless the run
+  explicitly opts in with `allow_unverified`. Guessed numbers cannot silently
+  enter a result.
+- **Space Age quality support.** Quality is per entity, and the multipliers are
+  modelled properly: solar-panel output follows `1 + 0.3 x level` while
+  accumulator capacity follows `1 + level`, and legendary is level **5**, not 4.
+  The two attributes are on different curves, which changes the optimal
+  panel-to-accumulator ratio, not just the score.
+- **A CP-SAT backend that is genuinely multi-core.** OR-Tools CP-SAT replaces
+  single-threaded HiGHS; `--workers` scales across cores instead of being a
+  polite suggestion.
+- **Per-planet support.** Nauvis, Vulcanus, Gleba, Fulgora and Aquilo each have
+  their own solar multiplier and day/night cycle, all in the data file.
+- **A sweep runner.** `factorio-solar sweep` solves every planet x quality
+  preset in turn and collects the results.
+- **Blueprint output for Factorio 2.0**, including quality tags, so a legendary
+  layout pastes in as legendary.
+- **Rendering**, with optional periodic neighbours and supply-area overlays.
+- **Tests and packaging.** A `uv` project, a committed lockfile, and a `pytest`
+  suite.
 
-### [`solve_system_highs.py`](solve_system_highs.py)
+## Headline result
 
-This is the real-deal Stage A+B solver with the full problem, including
-connectivity, so it takes forever to run but will give you solutions without an
-electric-network input. When I say forever, I mean forever. On a single core,
-using HiGHS, you might be waiting for days until you see an incumbent, or weeks
-for more progress. You probably want to find a parallel-capable solver to run
-this well, but if you have time, you can theoretically do it with HiGHS.
+A 50x50 **all-legendary** tile:
 
-### [`staged_solver_highs.py`](staged_solver_highs.py)
+| | permanent roboport | temporary roboport |
+| --- | --- | --- |
+| Sustained power | 24,885 kW | **24,990 kW** |
+| Per tile | 9.9540 | **9.9960 kW/tile** |
+| Solar panels | 237 | **238** |
+| Accumulators | 84 | **80** (+4 from the roboport) |
+| Medium poles | 10 | 10 |
+| Roboports | 1 (central) | 1 (central) |
+| Substations | 0 | 0 |
 
-This is the staged solver I used to find the 8316 permanent-roboport setup in
-the video. It is currently made for that specific purpose, so it takes advantage
-of fixed building counts and also uses seeds I generated with the other two
-solvers. You can make modifications to suit your needs and solve other similar
-problems, but its not as easy as changing variables, this is not made fully genetic, but specifically intended at solving the recalcitrant 8316 problem.
+Against the original's 8316 kW, that is **3.00x**.
 
-## Model constructors
+The two columns differ only in how the roboport is accounted. It is needed
+while the farm builds itself; afterwards it can be removed and its 16 tiles
+refilled with exactly four accumulators, so the right-hand column credits it as
+4 accumulators of storage. **25,000 kW is provably the ceiling** for this tile —
+see [`docs/12`](docs/12-legendary-geometry.md#128-crediting-a-temporary-roboport).
 
-- [`objectives.py`](objectives.py) contains most of my constructors for Stage B
-  or Stage A+B. Do not touch this unless you are familiar with everything else.
-- [`coverage_objectives.py`](coverage_objectives.py) contains constructors for
-  Stage A (connectivity and tileability). Again, do not touch this until you are
-  familiar with the formulation.
+![The legendary tile](docs/images/legendary_50_temp_robo.png)
 
-## License
+Both blueprint strings are committed in [`blueprints/`](blueprints/README.md),
+ready to paste. The permanent-roboport one has been verified in game: it tiles,
+and every building is powered with no neighbour present. Solver output (JSON,
+logs) lands in `results/`, which is gitignored.
 
-This project is available under the [MIT License](LICENSE).
+Note the shape of the answer: the legendary tile carries *more* panels and
+*half* the accumulators of the normal-quality one. That falls straight out of
+the two quality curves — legendary accumulator capacity grows faster than
+legendary panel output, so fewer accumulators are needed to carry the night, and
+the freed tiles go to panels.
+
+## Quickstart
+
+Requires [`uv`](https://docs.astral.sh/uv/) and Python 3.12+.
+
+```bash
+uv sync
+```
+
+Then:
+
+```bash
+# validate a run config and print the model it describes
+uv run factorio-solar config config/runs/legendary_50.toml
+
+# solve it
+uv run factorio-solar solve config/runs/legendary_50.toml \
+    --workers 30 --seconds 1800 --output results/legendary_50.json
+
+# emit a Factorio 2.0 blueprint string (quality tags included)
+uv run factorio-solar blueprint config/runs/legendary_50.toml results/legendary_50.json
+
+# render it
+uv run factorio-solar plot config/runs/legendary_50.toml results/legendary_50.json \
+    --out results/legendary_50.png
+
+# solve every planet x quality preset
+uv run factorio-solar sweep --out results/sweep
+
+# tests
+uv run pytest -q
+```
+
+Useful flags: `--set SECTION.KEY=VALUE` overrides any run setting from the
+command line and is repeatable; `-v` / `-vv` / `-vvv` control progress detail,
+with `-vvv` surfacing the solver's own log; `--hint solution.json` warm-starts
+from a previous solution; `--exact-cover` demands that every tile be used.
+Each subcommand's `--help` lists the rest.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/factorio_solar/` | The maintained package: CLI, config loader, geometry, network, CP-SAT backend, blueprint, plot, sweep |
+| `config/game_data.toml` | Every game constant, with its source and quote |
+| `config/runs/` | One TOML per run |
+| `tests/` | The pytest suite |
+| `docs/` | Reference documentation, 01–15 |
+| `tools/` | Analysis scripts (trade-off charts) |
+| `blueprints/` | Ready-to-paste Factorio blueprint strings |
+| `results/` | Solver output — local, gitignored |
+| `legacy/` | The original optimizer, unmaintained, kept for provenance |
+
+## Documentation
+
+[`docs/`](docs/README.md) is a full reference, written from the source.
+**[`docs/15-status.md`](docs/15-status.md) is the place to start** if you are
+picking the project up — it lists what is proven, what is open, and what was
+tried and failed. Otherwise start
+with [`docs/01-problem.md`](docs/01-problem.md) for the problem and the game
+physics, and [`docs/13-architecture.md`](docs/13-architecture.md) for how this
+fork is put together. [`docs/11-legendary-data.md`](docs/11-legendary-data.md)
+is the research dossier behind every number in `game_data.toml`, and
+[`docs/12-legendary-geometry.md`](docs/12-legendary-geometry.md) explains why
+the legendary tile looks the way it does. Docs 04–09 document the legacy
+pipeline and are banner-marked as such.
+
+## Licence
+
+MIT, unchanged from the original project. See [`LICENSE`](LICENSE).

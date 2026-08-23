@@ -1,0 +1,185 @@
+# ---------------------------------------------------------------------------
+# Factorio game data.
+#
+# THIS FILE IS DATA, NOT CODE. Every number is traceable to a source; the loader
+# refuses any value with verified = false unless the run opts in.
+#
+# Research dossier and full quotes: docs/11-legendary-data.md
+# ---------------------------------------------------------------------------
+
+schema_version = 3
+game_version = "2.0 / Space Age (values re-checked against 2.1.14)"
+
+# ---------------------------------------------------------------------------
+# Quality.
+#
+# Legendary is quality LEVEL 5, not 4 — it is a two-step jump over epic. This
+# matters: every multiplier below is a function of the level.
+#
+# There is no single multiplier per tier. Attributes belong to different
+# multiplier families, and the two that matter here are on DIFFERENT curves:
+#   solar panel output      -> default_multiplier            = 1 + 0.3*level
+#   accumulator capacity    -> accumulator_capacity_multiplier = 1 + level
+# ---------------------------------------------------------------------------
+[quality]
+tiers = ["normal", "uncommon", "rare", "epic", "legendary"]
+
+[quality.level]
+normal = 0
+uncommon = 1
+rare = 2
+epic = 3
+legendary = 5
+
+# default_multiplier :: 1 + 0.3 * level
+[quality.multiplier.default]
+normal    = { value = 1.0, verified = true, source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "default_multiplier :: double optional Default: 1 + 0.3 * level" }
+uncommon  = { value = 1.3, verified = true, source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "default_multiplier :: double optional Default: 1 + 0.3 * level" }
+rare      = { value = 1.6, verified = true, source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "default_multiplier :: double optional Default: 1 + 0.3 * level" }
+epic      = { value = 1.9, verified = true, source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "default_multiplier :: double optional Default: 1 + 0.3 * level" }
+legendary = { value = 2.5, verified = true, source = "https://wiki.factorio.com/Infobox:Solar_panel", quote = "{{Quality|100%|130%|160%|190%|250%}}" }
+
+# accumulator_capacity_multiplier :: 1 + level
+[quality.multiplier.accumulator_capacity]
+normal    = { value = 1.0, verified = true, source = "https://wiki.factorio.com/Infobox:Accumulator", quote = "energy-capacity = {{Quality|5.0 MJ|10 MJ|15 MJ|20 MJ|30 MJ}}" }
+uncommon  = { value = 2.0, verified = true, source = "https://wiki.factorio.com/Infobox:Accumulator", quote = "energy-capacity = {{Quality|5.0 MJ|10 MJ|15 MJ|20 MJ|30 MJ}}" }
+rare      = { value = 3.0, verified = true, source = "https://wiki.factorio.com/Infobox:Accumulator", quote = "energy-capacity = {{Quality|5.0 MJ|10 MJ|15 MJ|20 MJ|30 MJ}}" }
+epic      = { value = 4.0, verified = true, source = "https://wiki.factorio.com/Infobox:Accumulator", quote = "energy-capacity = {{Quality|5.0 MJ|10 MJ|15 MJ|20 MJ|30 MJ}}" }
+legendary = { value = 6.0, verified = true, source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "accumulator_capacity_multiplier :: double optional Default: 1 + level" }
+
+# range_multiplier governs weapon/mining ranges. It does NOT govern electric
+# poles: those use additive bonuses instead, which is why the tables under
+# [entity.*.supply_area] are tabulated rather than derived from a multiplier.
+#   electric_pole_supply_area_distance_bonus :: default = level      (+1 radius,
+#                                                so the NxN area grows by 2)
+#   electric_pole_wire_reach_bonus           :: default = 2 * level
+[quality.multiplier.range]
+normal    = { value = 1.0, verified = true,  source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "range_multiplier :: double optional Default: min(1 + 0.1 * level, 3)" }
+uncommon  = { value = 1.1, verified = true,  source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "range_multiplier :: double optional Default: min(1 + 0.1 * level, 3)" }
+rare      = { value = 1.2, verified = true,  source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "range_multiplier :: double optional Default: min(1 + 0.1 * level, 3)" }
+epic      = { value = 1.3, verified = true,  source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "range_multiplier :: double optional Default: min(1 + 0.1 * level, 3)" }
+legendary = { value = 1.5, verified = true,  source = "https://lua-api.factorio.com/latest/prototypes/QualityPrototype.html", quote = "range_multiplier :: double optional Default: min(1 + 0.1 * level, 3)" }
+
+# ---------------------------------------------------------------------------
+# Day/night cycle on Nauvis.
+#
+#   cycle   25200 ticks = 420 s   (day 12600 / sunset 5040 / night 2520 / sunrise 5040)
+#   eta_bar 0.70 exactly  = 0.5*1 + 0.2*0.5 + 0.1*0 + 0.2*0.5
+#   c_on    0.24 exactly  = 6/25 = night_fraction + eta_bar * ramp_fraction
+#                                = 0.10 + 0.70*0.20
+#
+# c_on depends only on the 50/20/10/20 cycle shape, so it is invariant across
+# planet, version and quality. Storage requirement = c_on * D * P_sustained.
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Planets.
+#
+# The cycle SHAPE is identical on every planet: Wube's own comment in
+# planet.lua repeats "sun starts to set at 0.25 / fully set at 0.45 / starts to
+# rise at 0.55 / fully risen at 0.75" for each one, and no shipped planet
+# overrides dusk/evening/morning/dawn. With day = 0.50, a single ramp r = 0.20
+# and night n = 0.10:
+#
+#     eta_bar = day + 2*r*0.5 = day + r   = 0.50 + 0.20 = 0.70
+#     c_on    = n + eta_bar * r           = 0.10 + 0.70*0.20 = 0.24
+#
+# (Note the two formulas use different ramp terms: eta_bar averages BOTH ramps
+# at half output, c_on uses ONE ramp. They are still tabulated per planet rather
+# than derived in code, so a future planet with a different shape cannot
+# silently inherit Nauvis's numbers.)
+#
+# Cross-check: accumulators per normal panel
+#   = c_on * D * eta_bar * 60 kW * solar_multiplier / 5000 kJ
+# reproduces the wiki's published per-planet ratios exactly on all five
+# planets - see tests/test_planets.py.
+#
+# solar_multiplier is surface_properties["solar-power"] / 100. Do NOT confuse
+# it with solar_power_in_space, which applies to orbiting platforms.
+# ---------------------------------------------------------------------------
+[planet.nauvis]
+day_duration_s   = { value = 420.0, verified = true, source = "https://github.com/wube/factorio-data/blob/master/base/prototypes/planet/planet.lua", quote = "['day-night-cycle'] = 7 * minute  (minute = 60 * second = 3600 ticks; ticks / 60 = seconds)" }
+eta_bar          = { value = 0.70,  verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "the average power produced by panels over a full day/night cycle is always 70% of the peak power" }
+c_on             = { value = 0.24,  verified = true, source = "https://wiki.factorio.com/Time", quote = "During sunset, the light level decreases linearly from fully light to fully dark. During sunrise, it increases linearly from dark to light.  Phase boundaries 0.25/0.45/0.55/0.75 give day 0.50, one ramp 0.20, night 0.10; c_on = night + eta_bar * ramp = 0.10 + 0.70*0.20 = 0.24" }
+solar_multiplier = { value = 1.0, verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "Nauvis 100%" }
+
+[planet.vulcanus]
+day_duration_s   = { value = 90.0, verified = true, source = "https://github.com/wube/factorio-data/blob/master/space-age/prototypes/planet/planet.lua", quote = "['day-night-cycle'] = 1.5 * minute, ['solar-power'] = 400  (minute = 60 * second = 3600 ticks; ticks / 60 = seconds)" }
+eta_bar          = { value = 0.70,  verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "the average power produced by panels over a full day/night cycle is always 70% of the peak power" }
+c_on             = { value = 0.24,  verified = true, source = "https://wiki.factorio.com/Time", quote = "During sunset, the light level decreases linearly from fully light to fully dark. During sunrise, it increases linearly from dark to light.  Phase boundaries 0.25/0.45/0.55/0.75 give day 0.50, one ramp 0.20, night 0.10; c_on = night + eta_bar * ramp = 0.10 + 0.70*0.20 = 0.24" }
+solar_multiplier = { value = 4.0, verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "Vulcanus 400%" }
+
+[planet.gleba]
+day_duration_s   = { value = 600.0, verified = true, source = "https://github.com/wube/factorio-data/blob/master/space-age/prototypes/planet/planet.lua", quote = "['day-night-cycle'] = 10 * minute, ['solar-power'] = 50  (minute = 60 * second = 3600 ticks; ticks / 60 = seconds)" }
+eta_bar          = { value = 0.70,  verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "the average power produced by panels over a full day/night cycle is always 70% of the peak power" }
+c_on             = { value = 0.24,  verified = true, source = "https://wiki.factorio.com/Time", quote = "During sunset, the light level decreases linearly from fully light to fully dark. During sunrise, it increases linearly from dark to light.  Phase boundaries 0.25/0.45/0.55/0.75 give day 0.50, one ramp 0.20, night 0.10; c_on = night + eta_bar * ramp = 0.10 + 0.70*0.20 = 0.24" }
+solar_multiplier = { value = 0.5, verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "Gleba 50%" }
+
+[planet.fulgora]  # confirmed, but excluded from sweeps
+day_duration_s   = { value = 180.0, verified = true, source = "https://github.com/wube/factorio-data/blob/master/space-age/prototypes/planet/planet.lua", quote = "['day-night-cycle'] = 3 * minute, ['solar-power'] = 20  (minute = 60 * second = 3600 ticks; ticks / 60 = seconds)" }
+eta_bar          = { value = 0.70,  verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "the average power produced by panels over a full day/night cycle is always 70% of the peak power" }
+c_on             = { value = 0.24,  verified = true, source = "https://wiki.factorio.com/Time", quote = "During sunset, the light level decreases linearly from fully light to fully dark. During sunrise, it increases linearly from dark to light.  Phase boundaries 0.25/0.45/0.55/0.75 give day 0.50, one ramp 0.20, night 0.10; c_on = night + eta_bar * ramp = 0.10 + 0.70*0.20 = 0.24" }
+solar_multiplier = { value = 0.2, verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "Fulgora 20%" }
+
+[planet.aquilo]  # confirmed, but excluded from sweeps
+day_duration_s   = { value = 1200.0, verified = true, source = "https://github.com/wube/factorio-data/blob/master/space-age/prototypes/planet/planet.lua", quote = "['day-night-cycle'] = 20 * minute, ['solar-power'] = 1  (minute = 60 * second = 3600 ticks; ticks / 60 = seconds)" }
+eta_bar          = { value = 0.70,  verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "the average power produced by panels over a full day/night cycle is always 70% of the peak power" }
+c_on             = { value = 0.24,  verified = true, source = "https://wiki.factorio.com/Time", quote = "During sunset, the light level decreases linearly from fully light to fully dark. During sunrise, it increases linearly from dark to light.  Phase boundaries 0.25/0.45/0.55/0.75 give day 0.50, one ramp 0.20, night 0.10; c_on = night + eta_bar * ramp = 0.10 + 0.70*0.20 = 0.24" }
+solar_multiplier = { value = 0.01, verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "Aquilo 1%" }
+
+# ---------------------------------------------------------------------------
+# Entities. Quality never changes a footprint — confirmed: no QualityPrototype
+# property affects collision box, selection box or tile dimensions.
+# ---------------------------------------------------------------------------
+
+[entity.solar_panel]
+size = 3
+power_multiplier = "default"
+base_power_kw = { value = 60.0, verified = true, source = "https://wiki.factorio.com/Solar_panel", quote = "The baseline power generated by a panel is 60 kW; this represents 100% power production." }
+
+[entity.accumulator]
+size = 2
+capacity_multiplier = "accumulator_capacity"
+flow_multiplier = "default"
+base_capacity_kj    = { value = 5000.0, verified = true, source = "https://wiki.factorio.com/Accumulator", quote = "The accumulator can store up to 5 MJ of energy. Its maximum charge/discharge rate is 300 kW." }
+base_input_flow_kw  = { value = 300.0,  verified = true, source = "https://wiki.factorio.com/Infobox:Accumulator", quote = "power-input = {{Quality|300 kW|390 kW|480 kW|570 kW|750 kW}}" }
+base_output_flow_kw = { value = 300.0,  verified = true, source = "https://wiki.factorio.com/Infobox:Accumulator", quote = "power-output = {{Quality|300 kW|390 kW|480 kW|570 kW|750 kW}}" }
+
+[entity.substation]
+size = 2
+wire_offset = 1.0
+
+[entity.substation.supply_area]
+normal    = { value = 18, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "supply-area = {{Quality|18x18|20x20|22x22|24x24|28x28}}" }
+uncommon  = { value = 20, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "supply-area = {{Quality|18x18|20x20|22x22|24x24|28x28}}" }
+rare      = { value = 22, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "supply-area = {{Quality|18x18|20x20|22x22|24x24|28x28}}" }
+epic      = { value = 24, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "supply-area = {{Quality|18x18|20x20|22x22|24x24|28x28}}" }
+legendary = { value = 28, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "supply-area = {{Quality|18x18|20x20|22x22|24x24|28x28}}" }
+
+[entity.substation.wire_reach]
+normal    = { value = 18, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "wire-reach = {{Quality|18|20|22|24|28}}" }
+uncommon  = { value = 20, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "wire-reach = {{Quality|18|20|22|24|28}}" }
+rare      = { value = 22, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "wire-reach = {{Quality|18|20|22|24|28}}" }
+epic      = { value = 24, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "wire-reach = {{Quality|18|20|22|24|28}}" }
+legendary = { value = 28, verified = true, source = "https://wiki.factorio.com/Infobox:Substation", quote = "wire-reach = {{Quality|18|20|22|24|28}}" }
+
+[entity.medium_pole]
+size = 1
+wire_offset = 0.5
+
+[entity.medium_pole.supply_area]
+normal    = { value = 7, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "supply-area = {{Quality|7x7|9x9|11x11|13x13|17x17}}" }
+uncommon  = { value = 9, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "supply-area = {{Quality|7x7|9x9|11x11|13x13|17x17}}" }
+rare      = { value = 11, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "supply-area = {{Quality|7x7|9x9|11x11|13x13|17x17}}" }
+epic      = { value = 13, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "supply-area = {{Quality|7x7|9x9|11x11|13x13|17x17}}" }
+legendary = { value = 17, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "supply-area = {{Quality|7x7|9x9|11x11|13x13|17x17}}" }
+
+[entity.medium_pole.wire_reach]
+normal    = { value = 9, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "wire-reach = {{Quality|9|11|13|15|19}}" }
+uncommon  = { value = 11, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "wire-reach = {{Quality|9|11|13|15|19}}" }
+rare      = { value = 13, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "wire-reach = {{Quality|9|11|13|15|19}}" }
+epic      = { value = 15, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "wire-reach = {{Quality|9|11|13|15|19}}" }
+legendary = { value = 19, verified = true, source = "https://wiki.factorio.com/Infobox:Medium_electric_pole", quote = "wire-reach = {{Quality|9|11|13|15|19}}" }
+
+[entity.roboport]
+size = 4
+accumulator_substitution = 0.0
