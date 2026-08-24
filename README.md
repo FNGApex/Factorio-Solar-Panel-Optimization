@@ -4,8 +4,7 @@
 [a MILP optimizer for a 50x50 periodic Factorio solar tile](#the-original-project),
 and it is now a configuration-driven, quality-aware CP-SAT solver for the same
 problem. The original code is preserved, unmaintained, under
-[`legacy/`](legacy/README.md), and the original licence and attribution are
-kept in full.
+[`legacy/`](legacy/README.md), with its attribution kept in full.
 
 ## The problem
 
@@ -126,17 +125,6 @@ actually occupies; `tools/standalone_check.py` reports and draws any building
 that fails, and the search for a 25,000 kW tile that is standalone-correct is
 still open.
 
-Both blueprint strings are committed in [`blueprints/`](blueprints/README.md),
-ready to paste. The permanent-roboport one has been verified in game: it tiles,
-and every building is powered with no neighbour present. Solver output (JSON,
-logs) lands in `results/`, which is gitignored.
-
-The legendary tile carries *more* panels and *half* the accumulators of the
-normal-quality one. That falls straight out of the two quality curves —
-legendary accumulator capacity grows faster than legendary panel output, so
-fewer accumulators are needed to carry the night, and the freed tiles go to
-panels.
-
 ## Quickstart
 
 Requires [`uv`](https://docs.astral.sh/uv/) and Python 3.12+.
@@ -204,4 +192,4 @@ banner-marked as such.
 
 ## Licence
 
-MIT, unchanged from the original project. See [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE).
