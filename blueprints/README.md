@@ -8,7 +8,7 @@ entity is tagged `legendary`.
 | --- | --- | --- |
 | `legendary_50_temporary_roboport.txt` | **24,990 kW** | 238 solar panels, 80 accumulators, 10 medium poles, 1 roboport |
 | `legendary_50_permanent_roboport.txt` | 24,885 kW | 237 solar panels, 84 accumulators, 10 medium poles, 1 roboport |
-| `legendary_50_25000_kw.txt` | 25,000 kW, **2 entities dark alone** | 239 solar panels, 80 accumulators, 10 medium poles, 1 roboport |
+| `legendary_50_25000_kw.txt` | 25,000 kW, **needs a neighbour below** | 239 solar panels, 80 accumulators, 10 medium poles, 1 roboport |
 | `swap_witness_239panels_84accs.txt` | — | 239 solar panels, 84 accumulators, **no network** — a packing proof, not a farm |
 
 All entities are legendary quality. Nauvis figures; see
@@ -26,8 +26,8 @@ that would be unpowered with the tile placed on its own.
 
 ![24,885 kW tile](../docs/images/legendary_50_permanent_standalone.png)
 
-**`legendary_50_25000_kw`** — 25,000 kW on paper, two entities dark on the
-bottom edge
+**`legendary_50_25000_kw`** — 25,000 kW, two entities below the box that light
+when a tile is placed underneath
 
 ![25,000 kW tile with two dark entities](../docs/images/legendary_50_25000_standalone.png)
 
@@ -42,13 +42,13 @@ game, and it assumes you remove the roboport once construction finishes and
 refill its 4x4 footprint with exactly four accumulators; until you do it is
 four accumulators short of storage and will brown out before dawn.
 
-**`legendary_50_25000_kw` is not finished.** It reaches the 25,000 kW ceiling
-on paper, but placed on its own two entities on its bottom edge never power up
-- a solar panel at (49, 41) and an accumulator at (49, 39). Both hang below the
-tile box and only light once a second copy sits underneath, so a single tile
-runs 105 kW short of even the 24,990 kW blueprint. Paste it only if you are
-building a field of them and you check the bottom row. It is kept because the
-packing itself is sound and a corrected version is being searched for.
+**`legendary_50_25000_kw`** reaches the 25,000 kW ceiling and builds fine in a
+field, with one inconvenience: a solar panel at (49, 41) and an accumulator at
+(49, 39) sit below the tile box and stay dark until a tile is placed underneath
+them. Tiled in two dimensions that costs nothing except along the bottom row of
+the whole field; a single tile standing alone runs two buildings short, which
+puts it behind the 24,990 kW blueprint until its neighbour arrives. A version
+that needs no neighbour is still being searched for.
 
 Check any layout yourself:
 

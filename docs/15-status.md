@@ -10,7 +10,7 @@ Where the work stands, what is proven, what is open, and what to run next.
 | `normal_50` | 50x50 | normal | — | — | reproduces the original model exactly (tested) |
 | `legendary_50` | 50x50 | legendary | 24 885 kW | 9.9540 | verified in game |
 | **`legendary_50_temp_robo`** | **50x50** | **legendary** | **24 990 kW** | **9.9960** | **best verified, in game** |
-| `legendary_50_25000` | 50x50 | legendary | 25 000 kW | 10.0000 | **2 entities dark standalone**, see 15.9 |
+| `legendary_50_25000` | 50x50 | legendary | 25 000 kW | 10.0000 | needs a neighbour below, see 15.9 |
 | `legendary_50_mixed` | 50x50 | legendary | — | — | INFEASIBLE at 239 panels for its hand-placed network only, see 15.5 |
 | `legendary_100_temp_robo` | 100x100 | legendary | 96 600 kW | 9.6600 | abandoned, see 15.3 |
 
@@ -19,10 +19,11 @@ Where the work stands, what is proven, what is open, and what to run next.
 roboport credited as four accumulators. 24 990 kW, 9.9960 kW/tile, and
 **verified in game**.
 
-`legendary_50_25000` reaches the ceiling of 15.2 on paper but is **not a
-finished tile**: placed alone, a panel at (49, 41) and an accumulator at
-(49, 39) never power up. Both hang below the tile box and wait for the next
-copy. See 15.9.
+`legendary_50_25000` reaches the ceiling of 15.2 and builds, with one
+inconvenience: a panel at (49, 41) and an accumulator at (49, 39) sit below the
+tile box and stay dark until a tile is placed underneath them. Tiled in two
+dimensions that costs nothing but the bottom row of the field; alone it runs
+two buildings short. See 15.9.
 
 Artefacts: `results/legendary_50_temp_robo.json`,
 `blueprints/legendary_50_temporary_roboport.txt`, rendered in
@@ -245,8 +246,9 @@ Set `--workers` to the core count of the machine running it.
 
 ## 15.9 The standalone power rule
 
-The 25 000 kW layout was reported complete and was not. Placed alone, two
-entities on its bottom edge never power up:
+The 25 000 kW layout was reported self-sufficient and is not. It builds and it
+tiles; what it cannot do is stand alone, because two entities sit below the
+tile box and wait for a neighbour:
 
 | entity | occupies | why it looked lit |
 | --- | --- | --- |

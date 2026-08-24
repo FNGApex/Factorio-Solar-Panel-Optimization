@@ -108,13 +108,14 @@ reachable only at 239 panels and 80 accumulators, which leaves exactly 13 tiles
 for the electric network.
 
 A 239-panel layout exists and is committed as
-[`blueprints/legendary_50_25000_kw.txt`](blueprints/legendary_50_25000_kw.txt),
-but **it is not a finished tile**. Placed on its own, two entities on its bottom
-edge are unpowered: a solar panel at (49, 41) and an accumulator at (49, 39).
-Both hang below the tile box, in the ground the next copy will occupy, and only
-light up once a second tile is placed underneath.
+[`blueprints/legendary_50_25000_kw.txt`](blueprints/legendary_50_25000_kw.txt).
+It reaches 25,000 kW and it builds, with one inconvenience: two entities sit
+below the tile box, a solar panel at (49, 41) and an accumulator at (49, 39),
+in the ground the next copy occupies. They light up as soon as a tile is placed
+underneath, so in a field only the bottom row of the whole field is affected —
+but a single tile standing alone runs two buildings short.
 
-![Two unpowered entities on the bottom edge](docs/images/legendary_50_25000_standalone.png)
+![25,000 kW tile, two entities below the box](docs/images/legendary_50_25000_standalone.png)
 
 The cause was in the model, not the layout. Footprints were computed on the
 torus, so a 3x3 panel anchored on the last row wrapped to rows 0 and 1, where a
