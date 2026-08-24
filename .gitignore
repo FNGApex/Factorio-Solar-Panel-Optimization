@@ -29,6 +29,9 @@ venv/
 # --- Local output ---
 # Solver output (JSON, logs, blueprints, plots) is local and can become large.
 results/
+# Upstream's output directory for solar_vs_substation.py.
+solved/
+
 # Rendering scripts, source runs, and generated frames are local-only.
 render/
 render_*.py

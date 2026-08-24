@@ -28,6 +28,26 @@ uv run python solve_system_highs_fixed_network.py
 
 Running these files from the repository root will fail with `ModuleNotFoundError`.
 
+`solar_vs_substation.py` is the exception: it imports only numpy and matplotlib,
+so it runs from anywhere. It writes its PNG to `solved/` relative to the working
+directory, which is gitignored.
+
+## Staying current with upstream
+
+This tree tracks
+[castleofipsen-code/Factorio-Solar-Panel-Optimization](https://github.com/castleofipsen-code/Factorio-Solar-Panel-Optimization).
+Upstream keeps its scripts at the repository root; this fork collects them here
+so the root belongs to the maintained package. To take new upstream work:
+
+```bash
+git fetch upstream
+git merge upstream/main          # resolve README/.gitignore in favour of the fork
+git mv <new_script>.py legacy/   # then record it in the table above
+```
+
+The files themselves are merged **unmodified**, so a later upstream change to
+one of them still applies cleanly.
+
 ## What still works
 
 | Script | Notes |
@@ -37,6 +57,7 @@ Running these files from the repository root will fail with `ModuleNotFoundError
 | `solve_system_highs_stage_A.py` | Stage A: picks a network only. Runs 300 s and writes a network `.sol` in the format Stage B expects. |
 | `solve_system_highs.py` | The full Stage A+B model with connectivity. Correct but astronomically slow — days to weeks on one core. |
 | `staged_solver_highs.py` | The population search over 5+10 networks that actually found the 8316 tile. Hardcoded to that target. Seeds come from `staged_seeds/`. |
+| `solar_vs_substation.py` | The optimality-proof charts from the video: panels against substation count, shaded by either the electric-network efficacy a mix would need or the tiles it wastes. Standalone matplotlib, no solver. Added upstream on 2026-08-23 and merged here unmodified. |
 
 Library modules: `parameters.py`, `objectives.py`, `coverage_objectives.py`,
 `staged_core/` (`network_highs`, `target_highs`, `highs_evaluators`,

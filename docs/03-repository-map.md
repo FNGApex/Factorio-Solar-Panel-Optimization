@@ -68,6 +68,7 @@ legacy/
 ├── staged_solver_highs.py               staged metaheuristic driver (the 8316 hunt)
 │
 ├── plot_solution.py                     render a .sol or blueprint string
+├── solar_vs_substation.py               optimality-proof charts (upstream, 2026-08-23)
 │
 ├── staged_core/                         machinery for the staged search
 │   ├── __init__.py
