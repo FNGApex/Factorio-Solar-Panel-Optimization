@@ -1,31 +1,61 @@
 # Blueprints
 
-Ready-to-paste Factorio 2.0 blueprint strings. Both carry **absolute 50x50
+Ready-to-paste Factorio 2.0 blueprint strings. All carry **absolute 50x50
 snap-to-grid**, so copies align into one continuous logistic network, and every
 entity is tagged `legendary`.
 
 | File | Power | Contents |
 | --- | --- | --- |
-| `legendary_50_25000_kw.txt` | **25,000 kW** | **239** solar panels, 80 accumulators, 10 medium poles, 1 roboport |
+| `legendary_50_temporary_roboport.txt` | **24,990 kW** | 238 solar panels, 80 accumulators, 10 medium poles, 1 roboport |
 | `legendary_50_permanent_roboport.txt` | 24,885 kW | 237 solar panels, 84 accumulators, 10 medium poles, 1 roboport |
-| `legendary_50_temporary_roboport.txt` | 24,990 kW | 238 solar panels, 80 accumulators, 10 medium poles, 1 roboport |
+| `legendary_50_25000_kw.txt` | 25,000 kW, **2 entities dark alone** | 239 solar panels, 80 accumulators, 10 medium poles, 1 roboport |
 | `swap_witness_239panels_84accs.txt` | — | 239 solar panels, 84 accumulators, **no network** — a packing proof, not a farm |
 
 All entities are legendary quality. Nauvis figures; see
 [`docs/11-legendary-data.md`](../docs/11-legendary-data.md) for the sourced
 constants.
 
+Each picture below shades the pole supply areas and marks in red any building
+that would be unpowered with the tile placed on its own.
+
+**`legendary_50_temporary_roboport`** — 24,990 kW, nothing dark
+
+![24,990 kW tile](../docs/images/legendary_50_temp_robo_standalone.png)
+
+**`legendary_50_permanent_roboport`** — 24,885 kW, nothing dark
+
+![24,885 kW tile](../docs/images/legendary_50_permanent_standalone.png)
+
+**`legendary_50_25000_kw`** — 25,000 kW on paper, two entities dark on the
+bottom edge
+
+![25,000 kW tile with two dark entities](../docs/images/legendary_50_25000_standalone.png)
+
+**`swap_witness_239panels_84accs`** — a packing proof with no network at all
+
+![swappable-roboport witness](../docs/images/swap_witness.png)
+
 ## Which one to use
 
-**`legendary_50_25000_kw`** is the one to paste. At 10.0000 kW/tile it is the
-arithmetic ceiling for a 50x50 with the roboport credited, so nothing can beat
-it at this size. Like `temporary_roboport` it assumes you remove the roboport
-after construction and refill its 4x4 footprint with exactly four accumulators;
-until you do, it is four accumulators short of storage and will brown out
-before dawn. Unlike the other two it has **not yet been placed in game** - it is
-verified against its decoded blueprint (no overlaps, nothing inside the
-roboport, no unpowered building without relying on the wrap, all ten poles on
-one wire network across the seam).
+**`legendary_50_temporary_roboport`** is the one to paste. It is verified in
+game, and it assumes you remove the roboport once construction finishes and
+refill its 4x4 footprint with exactly four accumulators; until you do it is
+four accumulators short of storage and will brown out before dawn.
+
+**`legendary_50_25000_kw` is not finished.** It reaches the 25,000 kW ceiling
+on paper, but placed on its own two entities on its bottom edge never power up
+- a solar panel at (49, 41) and an accumulator at (49, 39). Both hang below the
+tile box and only light once a second copy sits underneath, so a single tile
+runs 105 kW short of even the 24,990 kW blueprint. Paste it only if you are
+building a field of them and you check the bottom row. It is kept because the
+packing itself is sound and a corrected version is being searched for.
+
+Check any layout yourself:
+
+```bash
+uv run python tools/standalone_check.py config/runs/legendary_50_temp_robo.toml \
+    results/legendary_50_25000.json out.png
+```
 
 `swap_witness_239panels_84accs` is **not a farm**. It has no poles and no
 roboport, so every building in it is dark. It exists to show that 239 panels

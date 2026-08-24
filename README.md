@@ -67,13 +67,18 @@ A 50x50 **all-legendary** tile:
 
 | | permanent roboport | temporary roboport |
 | --- | --- | --- |
-| Sustained power | 24,885 kW | **25,000 kW** |
-| Per tile | 9.9540 | **10.0000 kW/tile** |
-| Solar panels | 237 | **239** |
+| Sustained power | 24,885 kW | **24,990 kW** |
+| Per tile | 9.9540 | **9.9960 kW/tile** |
+| Solar panels | 237 | **238** |
 | Accumulators | 84 | **80** (+4 from the roboport) |
 | Medium poles | 10 | 10 |
 | Roboports | 1 (central) | 1 (central) |
 | Substations | 0 | 0 |
+
+Both are verified in game: they tile, and every building is powered before a
+neighbour is placed.
+
+![Standalone coverage of the 24,990 kW tile](docs/images/legendary_50_temp_robo_standalone.png)
 
 The original solved the same 50x50 problem at normal quality and produced 8316
 kW; this tile is that method carried into Space Age quality, where the different
@@ -85,18 +90,29 @@ refilled with exactly four accumulators, so the right-hand column credits it as
 4 accumulators of storage. See
 [`docs/12`](docs/12-legendary-geometry.md#128-crediting-a-temporary-roboport).
 
+## The 25,000 kW question
+
 **25,000 kW is the arithmetic ceiling** for a credited 50x50 tile: it is
 reachable only at 239 panels and 80 accumulators, which leaves exactly 13 tiles
-for the electric network. That layout exists, so the tile above is not merely
-the best found - it is optimal, and the 50x50 case is closed.
+for the electric network.
 
-The finished layout is checked against its own decoded blueprint rather than
-against the model: 2,497 of 2,500 tiles used, no overlapping entities, nothing
-inside the roboport, every panel and accumulator touching powered ground
-without relying on the periodic wrap, and all ten poles on one wire network
-across the seam.
+A 239-panel layout exists and is committed as
+[`blueprints/legendary_50_25000_kw.txt`](blueprints/legendary_50_25000_kw.txt),
+but **it is not a finished tile**. Placed on its own, two entities on its bottom
+edge are unpowered: a solar panel at (49, 41) and an accumulator at (49, 39).
+Both hang below the tile box, in the ground the next copy will occupy, and only
+light up once a second tile is placed underneath.
 
-![The legendary tile](docs/images/legendary_50_25000.png)
+![Two unpowered entities on the bottom edge](docs/images/legendary_50_25000_standalone.png)
+
+The cause was in the model, not the layout. Footprints were computed on the
+torus, so a 3x3 panel anchored on the last row wrapped to rows 0 and 1, where a
+pole at the top of the tile appeared to reach it. That is true of the infinite
+tiling and false of a single pasted blueprint. Runs now set
+`constraints.standalone_power`, which judges power at the tile a building
+actually occupies; `tools/standalone_check.py` reports and draws any building
+that fails, and the search for a 25,000 kW tile that is standalone-correct is
+still open.
 
 Both blueprint strings are committed in [`blueprints/`](blueprints/README.md),
 ready to paste. The permanent-roboport one has been verified in game: it tiles,

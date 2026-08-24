@@ -22,11 +22,11 @@ get, which no previous run could produce.
 
 Two details decide whether this works at all.
 
-**Pole count controls slack.** 239*9 + 80*4 + 16 = 2487, so 13 poles fill the
-tile exactly and the at-most-one constraints quietly become an exact cover -
-the hardest form there is, and a 13-pole run produced no incumbent in 7 200 s.
-Ten poles leave three tiles spare and the same model breathes. Coverage needs
-ten anyway.
+**Pole count is a budget.** 239*9 + 80*4 + 16 = 2487 leaves 13 tiles, and the
+model may spend up to that many on poles. Spending all 13 makes the tile an
+exact cover, the hardest form there is - a run pinned at exactly 13 produced no
+incumbent in 7 200 s - so the bound is stated as `<=` and the solver stops
+where the packing still breathes. Coverage needs ten at minimum.
 
 **The witness is a feasible starting point.** `--relax-network` already found a
 239-panel packing with 13 holes; ten of those holes can be poles. Hinting it in
@@ -45,6 +45,7 @@ import numpy as np
 from ortools.sat.python import cp_model
 
 from factorio_solar import config as cfg
+from factorio_solar.backends.cpsat import powering_roots
 from factorio_solar.geometry import Torus
 
 CONFIG = "config/runs/legendary_50_temp_robo.toml"
@@ -95,7 +96,12 @@ def build(conf, n_poles: int, panels: int, accumulators: int):
         covers[root].append(var)
         for tile in flat.window(root, lo, hi):
             powers[int(tile)].append(var)
-    model.add(sum(poles.values()) == n_poles)
+    # A BUDGET, not a count. 239*9 + 80*4 + 16 = 2487 leaves 13 tiles, and a
+    # pole costs one of them, so the solver may spend up to that many wherever
+    # the geometry needs them. Pinning an exact count forces a choice the model
+    # is better placed to make: an edge that will not light usually wants one
+    # more pole, not a different arrangement of the same ten.
+    model.add(sum(poles.values()) <= n_poles)
 
     lit_terms = []
     bags = {}
@@ -112,9 +118,13 @@ def build(conf, n_poles: int, panels: int, accumulators: int):
             for tile in tiles:
                 covers[int(tile)].append(var)
 
+            # Physical reach: a placement hanging over the seam is drawn
+            # outside the box and must be lit by a pole in its own copy, not by
+            # one that happens to sit at the opposite edge of the torus.
             reachable = {}
-            for tile in tiles:
-                for pole in powers[int(tile)]:
+            for candidate in powering_roots(torus, (lo, hi), root, size):
+                pole = poles.get(candidate)
+                if pole is not None:
                     reachable[pole.index] = pole
             if reachable:
                 lit = model.new_bool_var(f"lit_{kind[0]}{root}")
@@ -183,7 +193,7 @@ def main():
 
     conf = cfg.load(config_path)
     OUT.mkdir(parents=True, exist_ok=True)
-    print(f"{conf.name}: {n_poles} poles, {panels} panels, "
+    print(f"{conf.name}: up to {n_poles} poles, {panels} panels, "
           f"{accumulators} accumulators, maximising powered buildings",
           flush=True)
 
@@ -193,7 +203,8 @@ def main():
 
     if hint_path:
         witness = json.loads(Path(hint_path).read_text())
-        panels = {conf.index(r, c) for r, c in witness["solar_panels"]}
+        panel_key = "solar_panels" if "solar_panels" in witness else "panels"
+        panels = {conf.index(r, c) for r, c in witness[panel_key]}
         accumulators = {conf.index(r, c) for r, c in witness["accumulators"]}
         used = set()
         for roots, size in ((panels, conf.solar.size),
@@ -204,7 +215,12 @@ def main():
             used.update(int(t) for t in handles["torus"].footprint(
                 conf.index(*root), conf.roboport.size))
         holes = sorted(set(range(conf.rows * conf.cols)) - used)
-        pole_hint = set(greedy_poles(conf, holes, n_poles))
+        if witness.get("medium_poles"):
+            # A finished tile carries its own network; re-deriving one from the
+            # holes would throw away the part that took longest to find.
+            pole_hint = {conf.index(r, c) for r, c in witness["medium_poles"]}
+        else:
+            pole_hint = set(greedy_poles(conf, holes, n_poles))
         for root, var in handles["panels"].items():
             model.add_hint(var, int(root in panels))
         for root, var in handles["accumulators"].items():
@@ -228,6 +244,8 @@ def main():
 
     lit = int(solver.objective_value)
     dark = handles["target"] - lit
+    used_poles = sum(1 for v in handles["poles"].values() if solver.value(v))
+    print(f"poles used: {used_poles} of a {n_poles} budget", flush=True)
     cols = conf.cols
     payload = {
         "poles": int(n_poles),

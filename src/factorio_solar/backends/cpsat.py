@@ -57,20 +57,70 @@ class Solution:
         )
 
 
+def physical_extent(torus: Torus, root: int, size: int
+                    ) -> tuple[int, int, int, int]:
+    """``(row0, col0, row1, col1)`` of a placement, WITHOUT wrapping.
+
+    A building anchored near the far edge is drawn outside the tile box, in the
+    ground its neighbour will occupy. On the torus its footprint wraps back to
+    row 0; in the game it does not move. Power has to be judged where the
+    entity actually sits, or a tile that only works once a neighbour is placed
+    passes as self-sufficient.
+    """
+    row, column = torus.coordinate(root)
+    return row, column, row + size - 1, column + size - 1
+
+
+def _reaches(torus: Torus, distributor: int, window: tuple[int, int],
+             root: int, size: int) -> bool:
+    """Does a distributor physically power a placement in this same copy?"""
+    lo, hi = window
+    prow, pcol = torus.coordinate(distributor)
+    row0, col0, row1, col1 = physical_extent(torus, root, size)
+    return (prow + hi >= row0 and prow + lo <= row1
+            and pcol + hi >= col0 and pcol + lo <= col1)
+
+
+def powering_roots(torus: Torus, window: tuple[int, int], root: int,
+                   size: int) -> list[int]:
+    """Distributor roots inside the tile that physically power this placement."""
+    lo, hi = window
+    row0, col0, row1, col1 = physical_extent(torus, root, size)
+    out = []
+    for prow in range(max(0, row0 - hi), min(torus.rows - 1, row1 - lo) + 1):
+        for pcol in range(max(0, col0 - hi), min(torus.cols - 1, col1 - lo) + 1):
+            out.append(prow * torus.cols + pcol)
+    return out
+
+
 def _placements(torus: Torus, size: int, blocked: np.ndarray,
-                powered: np.ndarray) -> dict[int, np.ndarray]:
-    """Roots whose footprint is free and touches powered ground.
+                powered: np.ndarray,
+                distributors: list[tuple[int, tuple[int, int]]],
+                standalone: bool) -> dict[int, np.ndarray]:
+    """Roots whose footprint is free and which some distributor reaches.
 
     Filtering here rather than in the model is the single biggest win: the MILP
     formulation carried a column per root per type plus a full coverage block to
     express the same thing.
+
+    ``standalone`` decides where the building is judged to be. On the torus a
+    placement near the far edge wraps back to row 0 and can be lit by a pole at
+    the opposite edge, which is true of the infinite tiling and false of a
+    single pasted blueprint - the entity is drawn outside the box and stays
+    there. A tile meant to work on its own must use the physical extent; a
+    reference tile that only ever exists tiled may use the torus.
     """
     usable = {}
     for root in range(torus.area):
         tiles = torus.footprint(root, size)
         if blocked[tiles].any():
             continue
-        if not powered[tiles].any():
+        if standalone:
+            lit = any(_reaches(torus, d, window, root, size)
+                      for d, window in distributors)
+        else:
+            lit = bool(powered[tiles].any())
+        if not lit:
             continue
         usable[root] = tiles
     return usable
@@ -86,6 +136,7 @@ def build_stage_b(
     fix_accumulators: int | None = None,
     require_power: bool = True,
     colour_cuts: bool = False,
+    standalone: bool | None = None,
 ):
     """Model the packing around a fixed electric network.
 
@@ -97,38 +148,48 @@ def build_stage_b(
     """
     torus = Torus(config.rows, config.cols, config.periodic)
     area = torus.area
+    if standalone is None:
+        standalone = bool(config.constraints.get("standalone_power", False))
 
     blocked = np.zeros(area, dtype=bool)
     powered = np.zeros(area, dtype=bool)
+    distributors: list[tuple[int, tuple[int, int]]] = []
 
     for root in substations:
         blocked[torus.footprint(root, config.substation.size)] = True
         powered[torus.window(root, *config.substation.supply_window)] = True
+        distributors.append((int(root), config.substation.supply_window))
     for root in medium_poles:
         blocked[torus.footprint(root, config.medium_pole.size)] = True
         powered[torus.window(root, *config.medium_pole.supply_window)] = True
+        distributors.append((int(root), config.medium_pole.supply_window))
 
     roboports = tuple(config.index(r, c) for r, c in config.roboport_positions)
     for root in roboports:
         blocked[torus.footprint(root, config.roboport.size)] = True
 
     if not require_power:
+        # Every root reaches everything: the whole tile counts as powered.
+        distributors = [(0, (-area, area))]
         powered[:] = True
 
     model = cp_model.CpModel()
     covers: list[list] = [[] for _ in range(area)]
     panel_vars, accumulator_vars = {}, {}
 
-    LOG.info("grid %dx%d = %d tiles, %d blocked by network, %d powered%s",
+    LOG.info("grid %dx%d = %d tiles, %d blocked by network, %d powered%s%s",
              config.rows, config.cols, area, int(blocked.sum()),
              int(powered.sum()),
+             "  [standalone: power judged at the physical extent]"
+             if standalone and require_power else "",
              "  [power rule relaxed]" if not require_power else "")
 
     for bag, size, prefix, label in (
         (panel_vars, config.solar.size, "s", "solar"),
         (accumulator_vars, config.accumulator.size, "a", "accumulator"),
     ):
-        usable = _placements(torus, size, blocked, powered)
+        usable = _placements(torus, size, blocked, powered, distributors,
+                             standalone)
         for root, tiles in usable.items():
             var = model.new_bool_var(f"{prefix}{root}")
             bag[root] = var
@@ -463,9 +524,23 @@ def build_joint(
             if reserved[tiles].any():
                 continue
             reachable = {}
-            for tile in tiles:
-                for var in powers[int(tile)]:
-                    reachable[var.index] = var
+            if self_contained:
+                # Physical reach: a placement hanging over the seam must be lit
+                # by a distributor in its own copy, not by one at the far edge.
+                for name, spec in (("substations", config.substation),
+                                   ("medium_poles", config.medium_pole)):
+                    bag = network_vars[name]
+                    if not bag:
+                        continue
+                    for candidate in powering_roots(torus, spec.supply_window,
+                                                    root, size):
+                        var = bag.get(candidate)
+                        if var is not None:
+                            reachable[var.index] = var
+            else:
+                for tile in tiles:
+                    for var in powers[int(tile)]:
+                        reachable[var.index] = var
             if not reachable:
                 continue
             var = model.new_bool_var(f"{prefix}{root}")

@@ -8,34 +8,29 @@ Where the work stands, what is proven, what is open, and what to run next.
 | --- | --- | --- | --- | --- | --- |
 | original project | 50x50 | normal | 8 316 kW | 3.3264 | published reference |
 | `normal_50` | 50x50 | normal | — | — | reproduces the original model exactly (tested) |
-| `legendary_50` | 50x50 | legendary | 24 885 kW | 9.9540 | proven optimal for its network |
-| `legendary_50_temp_robo` | 50x50 | legendary | 24 990 kW | 9.9960 | superseded |
-| **`legendary_50_25000`** | **50x50** | **legendary** | **25 000 kW** | **10.0000** | **the ceiling, attained** |
+| `legendary_50` | 50x50 | legendary | 24 885 kW | 9.9540 | verified in game |
+| **`legendary_50_temp_robo`** | **50x50** | **legendary** | **24 990 kW** | **9.9960** | **best verified, in game** |
+| `legendary_50_25000` | 50x50 | legendary | 25 000 kW | 10.0000 | **2 entities dark standalone**, see 15.9 |
 | `legendary_50_mixed` | 50x50 | legendary | — | — | INFEASIBLE at 239 panels for its hand-placed network only, see 15.5 |
 | `legendary_100_temp_robo` | 100x100 | legendary | 96 600 kW | 9.6600 | abandoned, see 15.3 |
 
-**The tile to build is `legendary_50_25000`**: 239 legendary solar panels, 80
-legendary accumulators, 10 legendary medium poles, one central legendary
-roboport credited as four accumulators. 25 000 kW, 10.0000 kW/tile.
+**The tile to build is `legendary_50_temp_robo`**: 238 legendary solar panels,
+80 legendary accumulators, 10 legendary medium poles, one central legendary
+roboport credited as four accumulators. 24 990 kW, 9.9960 kW/tile, and
+**verified in game**.
 
-This is the arithmetic ceiling of 15.2 exactly, so the tile is **provably
-optimal**, not merely the best found: no 50x50 with a credited roboport can
-exceed it.
+`legendary_50_25000` reaches the ceiling of 15.2 on paper but is **not a
+finished tile**: placed alone, a panel at (49, 41) and an accumulator at
+(49, 39) never power up. Both hang below the tile box and wait for the next
+copy. See 15.9.
 
-Artefacts: `results/legendary_50_25000.json`,
-`blueprints/legendary_50_25000_kw.txt`, rendered in
-`docs/images/legendary_50_25000.png`.
+Artefacts: `results/legendary_50_temp_robo.json`,
+`blueprints/legendary_50_temporary_roboport.txt`, rendered in
+`docs/images/legendary_50_temp_robo.png` with its standalone coverage in
+`docs/images/legendary_50_temp_robo_standalone.png`.
 
-Verified against the decoded artefact rather than the model: 2 497 of 2 500
-tiles used, no overlapping entities, nothing inside the roboport, every panel
-and accumulator touching a powered tile **without** relying on the periodic
-wrap, and all ten poles on one wire network including across the seam. The
-blueprint decodes to 330 entities, all legendary, at absolute 50x50 snap.
-
-The `legendary_50` blueprint (24 885 kW, roboport kept permanently) is in
-`results/legendary_50.txt` and has been **verified in game** — it tiles, and
-every building is powered without a neighbour present. The 25 000 kW tile has
-not yet been placed in game.
+Both shipped tiles have been **verified in game** — they tile, and every
+building is powered without a neighbour present.
 
 ## 15.2 What is proven
 
@@ -57,9 +52,9 @@ not yet been placed in game.
   Exceeding it needs `p>=239, a>=81`, which leaves at most 9 network tiles;
   a 9-tile network must be 9 pure poles (substations are worse per tile), and
   9 poles avoiding the roboport do not exist.
-* **The ceiling is attained.** A verified 239-panel, 80-accumulator, 10-pole
-  layout reaches 25 000 kW (15.1). Since 25 000 kW is also the hard ceiling
-  above, that tile is optimal and the 50x50 is closed.
+* **The ceiling is reachable on paper.** A 239-panel, 80-accumulator, 10-pole
+  layout reaches 25 000 kW, but two of its buildings are dark when the tile
+  stands alone (15.9), so the ceiling is not yet attained by a buildable tile.
 * **239 panels + 80 accumulators physically fit.** With the network and the
   power rule dropped (`--relax-network`), 25 000 kW is FEASIBLE and **proven
   optimal in 350 s**, using 2 487 of 2 500 tiles. This is a relaxation: it does
@@ -74,10 +69,11 @@ not yet been placed in game.
 
 ## 15.3 What is open
 
-1. **CLOSED: 25 000 kW on the 50x50 is achievable.** A 239-panel packing whose
-   leftover tiles form a working network exists and is verified — see 15.1 and
-   15.7. What settled it was a change of formulation, not more compute:
-   coverage as an *objective* rather than a constraint. See 15.6.
+1. **25 000 kW on the 50x50, standalone.** A 239-panel layout whose leftover
+   tiles form a network exists, but its bottom edge is dark when the tile is
+   placed alone (15.9). The open question is whether a standalone-correct one
+   exists. The search is the same as before — coverage as an objective (15.6) —
+   with the corrected power rule and a pole budget rather than a fixed count.
 2. **The colour rule cannot settle it.** For 13 leftover tiles there are **60**
    colour vectors satisfying `m0-m3 = m1-m2 = 0 (mod 3)`, so the rule prunes
    anchor parities but refutes nothing at this target. A mod-3 row or column
@@ -246,3 +242,43 @@ Set `--workers` to the core count of the machine running it.
   4x4 accumulator blocks that could host the roboport. It cannot beat 25 000 kW
   - that is the ceiling either way - but it is a cleaner tile if it completes.
 * **The 100x100 and the planet sweep**, unchanged. See 15.3.
+
+## 15.9 The standalone power rule
+
+The 25 000 kW layout was reported complete and was not. Placed alone, two
+entities on its bottom edge never power up:
+
+| entity | occupies | why it looked lit |
+| --- | --- | --- |
+| solar panel at (49, 41) | rows 49..51 | wrapped to rows 0..1, where a pole at the top of the tile covers it |
+| accumulator at (49, 39) | rows 49..50 | same |
+
+**The cause was in the model.** Footprints were computed on the torus, so a
+building anchored near the far edge wrapped back to row 0 and could be lit by a
+distributor at the opposite edge. That is true of the infinite tiling and false
+of a single pasted blueprint: the entity is drawn outside the box, in the ground
+the neighbour will occupy, and it stays there.
+
+The bug was always present and only bit once the packing grew tight enough to
+hang entities over the seam. The two earlier blueprints have no dark entity
+under the corrected rule, which is why they verified in game.
+
+**The rule.** `constraints.standalone_power = true` judges a building at the
+tiles it physically occupies rather than the tiles it wraps to. It is set on
+every config whose blueprint is meant to be pasted, and deliberately not on the
+18x18, 36x36 and 54x54 reference tiles: a single pole with a 17x17 supply area
+cannot light an 18x18 tile alone, so those exist only as members of a tiling.
+Forcing the strict rule on them drops the 18x18 from 3 150 kW to 945 kW.
+
+**Checking a layout.** `tools/standalone_check.py` reports every building that
+would be dark and draws the tile with those entities in red:
+
+```bash
+uv run python tools/standalone_check.py config/runs/legendary_50_temp_robo.toml \
+    results/legendary_50_25000.json docs/images/legendary_50_25000_standalone.png
+```
+
+It reads the solution file only, so it cannot inherit a mistake from the model
+that produced it. `tests/test_standalone_power.py` pins the behaviour: the
+physical extent must not wrap, a pole across the seam must not reach a hanging
+building, and the strict model must drop a placement the lenient one offers.

@@ -17,6 +17,13 @@ name = "legendary_50_mixed"
 allow_unverified = false
 
 [constraints]
+# standalone_power: judge a building's power at the tile it actually occupies,
+# not at the tile it wraps to. A 3x3 panel anchored on the last row is drawn
+# below the box, in the ground the neighbour will use; on the torus it wraps to
+# row 0 and a pole at the top of the tile appears to light it. That is true of
+# the infinite tiling and false of a single pasted blueprint, which is exactly
+# the "works only once a neighbour is placed" failure.
+standalone_power = true
 roboport_logistics = true
 
 [grid]

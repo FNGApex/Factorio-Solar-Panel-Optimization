@@ -207,17 +207,24 @@ this and feeds the objective.
 | run | kW | kW/tile | status | solve time |
 | --- | --- | --- | --- | --- |
 | `normal_50` (original problem) | 8 316 | 3.3264 | published reference | — |
-| **`legendary_50_25000`** | **25 000** | **10.0000** | **the ceiling, proven optimal** | ~5 h |
-| `legendary_50_temp_robo` | 24 990 | 9.9960 | superseded | — |
+| **`legendary_50_temp_robo`** | **24 990** | **9.9960** | **best verified, in game** | — |
+| `legendary_50_25000` | 25 000 | 10.0000 | 2 entities dark standalone | ~5 h |
 | `legendary_50` (permanent roboport) | 24 885 | 9.9540 | proven optimal, verified in game | 208 s |
 | `legendary_18` (reference) | 3 150 | 9.7222 | proven optimal | 0.7 s |
 | `legendary_36` (reference) | 12 915 | 9.9653 | proven optimal | 10.7 s |
 | `legendary_54` (reference) | 29 190 | 10.0103 | proven optimal | 349 s |
 
 The ceiling on the 50x50 is **25 000 kW (10.0000 kW/tile)** with the roboport
-credited as 4 accumulators, and it is **attained**: 239 panels + 80
-accumulators + 10 poles, verified against the decoded blueprint. The 50x50 is
-closed.
+credited as 4 accumulators. A 239-panel layout reaches it on paper but is dark
+on its bottom edge when placed alone, so the best *buildable* tile is still
+24 990 kW. See docs/15 15.9.
+
+**Judge power where the entity sits, not where it wraps.** A 3x3 anchored on
+the last row occupies rows 49..51; on the torus that wraps to rows 0..1 and a
+pole at the top of the tile appears to light it. Runs whose blueprint gets
+pasted set `constraints.standalone_power = true`; reference tiles that only
+exist tiled must not. Check any layout with
+`uv run python tools/standalone_check.py <config> <solution.json> [out.png]`.
 
 What produced it, after four runs of the hard-constraint form returned nothing:
 
