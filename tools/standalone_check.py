@@ -1,6 +1,6 @@
 """Check and draw whether a tile powers itself when placed alone.
 
-    uv run python tools/standalone_check.py <config.toml> <solution.json> [out.png]
+    uv run python tools/standalone_check.py <config.toml> <solution.json> [out.png] [title]
 
 A tile is judged where its entities actually sit. A 3x3 panel anchored on the
 last row occupies rows 49..51: on the torus that wraps to rows 0 and 1, where a
@@ -70,7 +70,7 @@ def hanging(conf, solution):
     return out
 
 
-def draw(conf, solution, dark, path):
+def draw(conf, solution, dark, path, title=None):
     figure, axes = plt.subplots(figsize=(9, 9))
     dark_set = {(k, tuple(p)) for k, p in dark}
 
@@ -99,9 +99,10 @@ def draw(conf, solution, dark, path):
     axes.set_aspect("equal")
     axes.set_xticks([])
     axes.set_yticks([])
-    title = (f"{len(dark)} building(s) unpowered when placed alone"
-             if dark else "every building powered when placed alone")
-    axes.set_title(title, fontsize=12)
+    verdict = (f"{len(dark)} building(s) unpowered when placed alone"
+               if dark else "every building powered when placed alone")
+    axes.set_title(f"{title}\n{verdict}" if title else verdict,
+                   fontsize=13 if title else 12)
     figure.savefig(path, dpi=160, bbox_inches="tight")
     plt.close(figure)
 
@@ -125,7 +126,8 @@ def main():
         print(f"     {kind[:-1]} at {root}")
 
     if len(sys.argv) > 3:
-        draw(conf, solution, dark, sys.argv[3])
+        draw(conf, solution, dark, sys.argv[3],
+             sys.argv[4] if len(sys.argv) > 4 else None)
         print(f"  drawn to {sys.argv[3]}")
     return 1 if dark else 0
 

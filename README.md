@@ -76,9 +76,21 @@ A 50x50 **all-legendary** tile:
 | Substations | 0 | 0 |
 
 Both are verified in game: they tile, and every building is powered before a
-neighbour is placed.
+neighbour is placed. Each picture shades the pole supply areas and would mark
+in red any building left unpowered with the tile standing on its own.
 
-![Standalone coverage of the 24,990 kW tile](docs/images/legendary_50_temp_robo_standalone.png)
+**24,885 kW — permanent roboport.** 237 solar panels, 84 accumulators, 10
+medium poles, 1 roboport. Blueprint:
+[`legendary_50_permanent_roboport.txt`](blueprints/legendary_50_permanent_roboport.txt)
+
+![24,885 kW tile, permanent roboport](docs/images/legendary_50_permanent_standalone.png)
+
+**24,990 kW — temporary roboport.** 238 solar panels, 80 accumulators, 10
+medium poles, 1 roboport removed after construction and replaced by four
+accumulators. Blueprint:
+[`legendary_50_temporary_roboport.txt`](blueprints/legendary_50_temporary_roboport.txt)
+
+![24,990 kW tile, temporary roboport](docs/images/legendary_50_temp_robo_standalone.png)
 
 The original solved the same 50x50 problem at normal quality and produced 8316
 kW; this tile is that method carried into Space Age quality, where the different
