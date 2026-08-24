@@ -149,10 +149,23 @@ def build(conf, n_poles: int, panels: int, accumulators: int):
 
 
 class Progress(cp_model.CpSolverSolutionCallback):
-    def __init__(self, target):
+    """Log each improving incumbent and write it straight to disk.
+
+    A long search is worth only what survives it. Writing the layout at the end
+    means a run that is killed - a machine shutting down, a session ending -
+    loses every hour it spent, and there is no way to resume a CP-SAT search
+    from the middle. Saving on each improvement makes any interruption cost at
+    most the progress since the last one.
+    """
+
+    def __init__(self, target, handles, conf, path):
         super().__init__()
         self.target = target
+        self.handles = handles
+        self.conf = conf
+        self.path = path
         self.count = 0
+        self.best = -1
 
     def on_solution_callback(self):
         self.count += 1
@@ -160,6 +173,20 @@ class Progress(cp_model.CpSolverSolutionCallback):
         print(f"  incumbent {self.count:>3}: {lit}/{self.target} powered "
               f"({self.target - lit} dark)  bound {self.best_objective_bound:.0f}"
               f"  {self.wall_time:6.1f}s", flush=True)
+        if lit <= self.best:
+            return
+        self.best = lit
+        cols = self.conf.cols
+        chosen = lambda bag: sorted(divmod(r, cols) for r, v in bag.items()
+                                    if self.value(v))
+        self.path.write_text(json.dumps({
+            "powered": lit,
+            "dark": self.target - lit,
+            "seconds": round(self.wall_time, 1),
+            "solar_panels": chosen(self.handles["panels"]),
+            "accumulators": chosen(self.handles["accumulators"]),
+            "medium_poles": chosen(self.handles["poles"]),
+        }, indent=2))
 
 
 def greedy_poles(conf, holes, n_poles):
@@ -234,7 +261,9 @@ def main():
     solver = cp_model.CpSolver()
     solver.parameters.num_workers = workers
     solver.parameters.max_time_in_seconds = seconds
-    progress = Progress(handles["target"])
+    live = OUT / f"live_{conf.name}_{n_poles}poles.json"
+    progress = Progress(handles["target"], handles, conf, live)
+    print(f"best-so-far written to {live} on every improvement", flush=True)
     status = solver.solve(model, progress)
     name = solver.status_name(status)
     print(f"status {name} after {solver.wall_time:.1f}s", flush=True)
