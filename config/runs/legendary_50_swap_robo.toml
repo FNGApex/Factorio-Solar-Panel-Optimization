@@ -1,0 +1,61 @@
+# Swappable-roboport variant of the canonical 50x50 problem.
+#
+# The roboport is only needed while the farm builds itself, and its 4x4
+# footprint is exactly four 2x2 accumulators. So rather than reserving a 4x4
+# hole in the middle of the tile, the layout simply has to contain some 2x2
+# block of accumulators: build the roboport there, let it construct the farm,
+# then remove it and drop the four accumulators back in.
+#
+# Two things follow, and both make the problem easier than
+# legendary_50_temp_robo:
+#
+#   * The centre is no longer an obstacle. A 3x3 pole lattice at rows and
+#     columns {8, 24, 41} covers the whole tile, so the network costs 9 tiles
+#     instead of the 10 forced by having to dodge a central roboport.
+#   * The four accumulators are real accumulators, counted in N_a, rather than
+#     a substitution credit. 84 accumulators reach the same 25 000 kW ceiling.
+#
+# The area accounting is unchanged, because 16 roboport tiles and four 2x2
+# accumulators are the same 16 tiles:
+#
+#     239*9 + 84*4 + 9 = 2496, leaving 4 spare tiles of 2500.
+#
+# Centring was never required for the logistic network. A roboport's logistic
+# area is 50x50, so copies at the same offset in every tile sit exactly 50
+# apart on both axes and their areas tile the plane wherever that offset is.
+# constraints.roboport_logistics is therefore off here: the tiling property is
+# carried by the 50x50 grid itself, not by the roboport's position within it.
+extends = "../game_data.toml"
+
+[run]
+name = "legendary_50_swap_robo"
+allow_unverified = false
+
+[constraints]
+roboport_logistics = false
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "legendary"
+accumulator = "legendary"
+substation  = "legendary"
+medium_pole = "legendary"
+roboport    = "legendary"
+
+[roboports]
+# No reserved roboport: it lives in four accumulators that are already there.
+positions = []
+
+[network]
+mode = "cover"
+entity = "medium_pole"
+
+[solver]
+backend = "cpsat"
+workers = 16
+time_limit_s = 1800.0
+log = false

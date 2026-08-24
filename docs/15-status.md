@@ -8,21 +8,34 @@ Where the work stands, what is proven, what is open, and what to run next.
 | --- | --- | --- | --- | --- | --- |
 | original project | 50x50 | normal | 8 316 kW | 3.3264 | published reference |
 | `normal_50` | 50x50 | normal | — | — | reproduces the original model exactly (tested) |
-| `legendary_50` | 50x50 | legendary | 24 885 kW | 9.9540 | equals the arithmetic maximum |
-| **`legendary_50_temp_robo`** | **50x50** | **legendary** | **24 990 kW** | **9.9960** | **best confirmed** |
+| `legendary_50` | 50x50 | legendary | 24 885 kW | 9.9540 | proven optimal for its network |
+| `legendary_50_temp_robo` | 50x50 | legendary | 24 990 kW | 9.9960 | superseded |
+| **`legendary_50_25000`** | **50x50** | **legendary** | **25 000 kW** | **10.0000** | **the ceiling, attained** |
 | `legendary_50_mixed` | 50x50 | legendary | — | — | INFEASIBLE at 239 panels for its hand-placed network only, see 15.5 |
 | `legendary_100_temp_robo` | 100x100 | legendary | 96 600 kW | 9.6600 | abandoned, see 15.3 |
 
-**The tile to build is `legendary_50_temp_robo`**: 238 legendary solar panels,
-80 legendary accumulators, 10 legendary medium poles, one central legendary
-roboport. 24 990 kW, **3.00x** the original 8 316 kW tile.
+**The tile to build is `legendary_50_25000`**: 239 legendary solar panels, 80
+legendary accumulators, 10 legendary medium poles, one central legendary
+roboport credited as four accumulators. 25 000 kW, 10.0000 kW/tile.
 
-Artefacts: `results/legendary_50_temp_robo.{json,txt,log}`, rendered in
-`docs/images/legendary_50_temp_robo.png`.
+This is the arithmetic ceiling of 15.2 exactly, so the tile is **provably
+optimal**, not merely the best found: no 50x50 with a credited roboport can
+exceed it.
+
+Artefacts: `results/legendary_50_25000.json`,
+`blueprints/legendary_50_25000_kw.txt`, rendered in
+`docs/images/legendary_50_25000.png`.
+
+Verified against the decoded artefact rather than the model: 2 497 of 2 500
+tiles used, no overlapping entities, nothing inside the roboport, every panel
+and accumulator touching a powered tile **without** relying on the periodic
+wrap, and all ten poles on one wire network including across the seam. The
+blueprint decodes to 330 entities, all legendary, at absolute 50x50 snap.
 
 The `legendary_50` blueprint (24 885 kW, roboport kept permanently) is in
 `results/legendary_50.txt` and has been **verified in game** — it tiles, and
-every building is powered without a neighbour present.
+every building is powered without a neighbour present. The 25 000 kW tile has
+not yet been placed in game.
 
 ## 15.2 What is proven
 
@@ -44,6 +57,9 @@ every building is powered without a neighbour present.
   Exceeding it needs `p>=239, a>=81`, which leaves at most 9 network tiles;
   a 9-tile network must be 9 pure poles (substations are worse per tile), and
   9 poles avoiding the roboport do not exist.
+* **The ceiling is attained.** A verified 239-panel, 80-accumulator, 10-pole
+  layout reaches 25 000 kW (15.1). Since 25 000 kW is also the hard ceiling
+  above, that tile is optimal and the 50x50 is closed.
 * **239 panels + 80 accumulators physically fit.** With the network and the
   power rule dropped (`--relax-network`), 25 000 kW is FEASIBLE and **proven
   optimal in 350 s**, using 2 487 of 2 500 tiles. This is a relaxation: it does
@@ -58,13 +74,10 @@ every building is powered without a neighbour present.
 
 ## 15.3 What is open
 
-1. **25 000 kW on the 50x50** — 239 panels + 80 accumulators. Proven to be the
-   ceiling, proven to pack once the network is relaxed away (15.2), and no
-   buildable layout found yet. The question is now precise: **does a 239-panel
-   packing exist whose 13 leftover tiles also form a working network?** The
-   leftover tiles must power every building and wire to the tile's own periodic
-   copies. A run testing exactly this — 13 medium poles placed freely, panel
-   and accumulator counts pinned — is in progress; no verdict is recorded here.
+1. **CLOSED: 25 000 kW on the 50x50 is achievable.** A 239-panel packing whose
+   leftover tiles form a working network exists and is verified — see 15.1 and
+   15.7. What settled it was a change of formulation, not more compute:
+   coverage as an *objective* rather than a constraint. See 15.6.
 2. **The colour rule cannot settle it.** For 13 leftover tiles there are **60**
    colour vectors satisfying `m0-m3 = m1-m2 = 0 (mod 3)`, so the rule prunes
    anchor parities but refutes nothing at this target. A mod-3 row or column
@@ -155,48 +168,81 @@ Recorded so they are not retried blindly.
 2. **Relax before concluding.** A negative result on a fixed network says
    nothing about the target; a relaxation that drops the network isolates the
    packing question and answers it cleanly.
-3. **Use cheap necessary conditions as filters, and check their strength.** The
+3. **Make the hard requirement an objective, not a constraint.** This is what
+   finally produced the 25 000 kW tile. With both counts pinned and coverage
+   required, a layout is either complete or nonexistent, so CP-SAT emits no
+   incumbent at all: four runs at 1 200 s, 3 600 s, 5 400 s and 28 800 s
+   produced zero between them. Giving each building a `lit` indicator that may
+   only be true when a pole reaches it, and maximising the number lit, turns
+   the same question into a climb - 231 lit at the warm start, then 271, 295,
+   and 319 of 319 after about five hours. `tools/soft_coverage.py`.
+4. **Warm start from a solution of the same model.** The relaxation's packing
+   is a feasible point for the soft-coverage model, so hinting it in replaces
+   the expensive hunt for a first incumbent with an immediate score to improve.
+   Starting the same model cold produced nothing in eight minutes.
+5. **Watch for a constraint that has become an exact cover.** 239 panels + 80
+   accumulators + 13 poles + roboport is exactly 2 500 tiles, so a 13-pole
+   model silently demands an exact cover and produced no incumbent in 7 200 s.
+   Ten poles leave three spare tiles and the same model climbs. Count the area
+   before choosing the piece budget.
+6. **Use cheap necessary conditions as filters, and check their strength.** The
    colour rule killed a candidate network in microseconds. At 13 leftover tiles
    it admits 60 vectors and prunes nothing decisive, which is worth knowing
    before spending a run on it.
-4. **Verify the artefact, not the intent.** Two real bugs — unpowered edge
+7. **Verify the artefact, not the intent.** Two real bugs — unpowered edge
    tiles and a pole inside the roboport — were both invisible in the model and
    obvious in the decoded blueprint. `results/*.txt` should be decoded and
    checked for overlaps, dark buildings and fixed-building collisions before
    anything is called done.
-5. **Never let a game constant into code.** Everything is in
+8. **Never let a game constant into code.** Everything is in
    `config/game_data.toml` with `verified`/`source`/`quote`, and the loader
    refuses unverified values. A test asserts every shipped run depends on zero
    of them.
 
-## 15.7 Resuming
+## 15.7 Reproducing the 25 000 kW tile
 
 ```bash
 uv sync
 uv run pytest -q                                     # 81 tests
-uv run factorio-solar config config/runs/legendary_50_temp_robo.toml
 ```
 
-The three questions at the 239-panel target, in order of what each one proves:
+Two phases. The first finds a packing; the second makes its holes into a
+network. Neither works without the other: the monolithic question produced no
+incumbent in 28 800 s.
 
 ```bash
-# 1. Does the packing exist at all, ignoring the network? Answered: OPTIMAL, 350 s.
+# 1. The packing, network and power rule relaxed away. OPTIMAL in ~350 s.
 uv run factorio-solar solve config/runs/legendary_50_temp_robo.toml \
     --relax-network --fix-panels 239 --fix-accumulators 80 \
-    --seconds 600 -v --output results/relax_239.json
+    --seconds 900 --workers 32 -v --output results/relax_239.json
 
-# 2. Do the 13 leftover tiles form a working network? The open question.
-uv run factorio-solar solve config/runs/legendary_50_temp_robo.toml \
-    --search-poles 13 --fix-panels 239 --fix-accumulators 80 \
-    --seconds 28800 -v --output results/holes13.json
-
-# 3. The same question on the fixed 10-pole cover, for reference.
-uv run factorio-solar solve config/runs/legendary_50_temp_robo.toml \
-    --fix-panels 239 --fix-accumulators 80 --seconds 3600 -v
+# 2. Coverage as an objective, warm started from that packing. ~5 h to 319/319.
+uv run python -u tools/soft_coverage.py 10 14400 30 results/relax_239.json
 ```
 
-Set `--workers` to the core count of whichever machine runs it; the config
-default is 30. If question 2 returns a solution, the tile improves to 25 000 kW
-and that is provably optimal. If it returns INFEASIBLE, 239 panels are
-unreachable with 13 pure poles and the remaining case is a mixed network of the
-same 13 tiles (`--search-substations 1 --search-poles 9`).
+The second command prints one line per incumbent, `lit/319 powered`. Reaching
+319 is a complete tile; anything less is a measurement of how close the
+geometry got, which the hard-constraint formulation could never report.
+
+Then rebuild the artefacts:
+
+```bash
+uv run factorio-solar blueprint config/runs/legendary_50_temp_robo.toml \
+    results/legendary_50_25000.json --output blueprints/legendary_50_25000_kw.txt
+uv run factorio-solar plot config/runs/legendary_50_temp_robo.toml \
+    results/legendary_50_25000.json --out docs/images/legendary_50_25000.png --supply
+```
+
+Set `--workers` to the core count of the machine running it.
+
+## 15.8 What is left
+
+* **Place the 25 000 kW blueprint in game.** It is verified against the decoded
+  artefact but has not been built. The `legendary_50` tile was verified in
+  game; this one has not been.
+* **The swappable-roboport variant** (`config/runs/legendary_50_swap_robo.toml`)
+  reached 318 of 323 buildings powered and was not finished. It needs only 9
+  poles because nothing blocks the centre, and its witness packing carries nine
+  4x4 accumulator blocks that could host the roboport. It cannot beat 25 000 kW
+  - that is the ceiling either way - but it is a cleaner tile if it completes.
+* **The 100x100 and the planet sweep**, unchanged. See 15.3.

@@ -207,17 +207,31 @@ this and feeds the objective.
 | run | kW | kW/tile | status | solve time |
 | --- | --- | --- | --- | --- |
 | `normal_50` (original problem) | 8 316 | 3.3264 | published reference | — |
-| **`legendary_50_temp_robo`** | **24 990** | **9.9960** | **best confirmed** | — |
+| **`legendary_50_25000`** | **25 000** | **10.0000** | **the ceiling, proven optimal** | ~5 h |
+| `legendary_50_temp_robo` | 24 990 | 9.9960 | superseded | — |
 | `legendary_50` (permanent roboport) | 24 885 | 9.9540 | proven optimal, verified in game | 208 s |
 | `legendary_18` (reference) | 3 150 | 9.7222 | proven optimal | 0.7 s |
 | `legendary_36` (reference) | 12 915 | 9.9653 | proven optimal | 10.7 s |
 | `legendary_54` (reference) | 29 190 | 10.0103 | proven optimal | 349 s |
 
 The ceiling on the 50x50 is **25 000 kW (10.0000 kW/tile)** with the roboport
-credited as 4 accumulators. It needs 239 panels + 80 accumulators, leaving 13
-tiles for the network. Those counts **do** fit around the roboport — proven
-optimal in 350 s under `--relax-network` — so the packing is not the obstacle.
-Whether the 13 leftover tiles can also form a working network is open.
+credited as 4 accumulators, and it is **attained**: 239 panels + 80
+accumulators + 10 poles, verified against the decoded blueprint. The 50x50 is
+closed.
+
+What produced it, after four runs of the hard-constraint form returned nothing:
+
+1. `--relax-network --fix-panels 239 --fix-accumulators 80` for the packing
+   alone (OPTIMAL, 350 s).
+2. `tools/soft_coverage.py`, which makes coverage the OBJECTIVE - each building
+   gets a `lit` indicator that may only be true when a pole reaches it, and the
+   model maximises how many are lit - warm started from that packing.
+
+**When a pinned model reports nothing, make its hard requirement an objective.**
+A layout that is either complete or nonexistent gives CP-SAT no gradient; the
+same question scored per building climbs steadily. Watch also for a piece
+budget that fills the area exactly: 239*9 + 80*4 + 13 + 16 = 2500 turns
+at-most-one into an exact cover and kills the search.
 
 `docs/15-status.md` is the live record of what is proven, open and already
 tried; this file is the how-to. Check it before starting work.

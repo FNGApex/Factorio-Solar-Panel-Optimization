@@ -67,9 +67,9 @@ A 50x50 **all-legendary** tile:
 
 | | permanent roboport | temporary roboport |
 | --- | --- | --- |
-| Sustained power | 24,885 kW | **24,990 kW** |
-| Per tile | 9.9540 | **9.9960 kW/tile** |
-| Solar panels | 237 | **238** |
+| Sustained power | 24,885 kW | **25,000 kW** |
+| Per tile | 9.9540 | **10.0000 kW/tile** |
+| Solar panels | 237 | **239** |
 | Accumulators | 84 | **80** (+4 from the roboport) |
 | Medium poles | 10 | 10 |
 | Roboports | 1 (central) | 1 (central) |
@@ -85,12 +85,18 @@ refilled with exactly four accumulators, so the right-hand column credits it as
 4 accumulators of storage. See
 [`docs/12`](docs/12-legendary-geometry.md#128-crediting-a-temporary-roboport).
 
-**25,000 kW is the arithmetic ceiling** for a credited 50x50 tile, and it is
-reachable only at 239 panels and 80 accumulators. That count provably fits
-around the roboport when the electric network is ignored, leaving 13 tiles for
-the network. Whether those 13 tiles can carry a legal network is open.
+**25,000 kW is the arithmetic ceiling** for a credited 50x50 tile: it is
+reachable only at 239 panels and 80 accumulators, which leaves exactly 13 tiles
+for the electric network. That layout exists, so the tile above is not merely
+the best found - it is optimal, and the 50x50 case is closed.
 
-![The legendary tile](docs/images/legendary_50_temp_robo.png)
+The finished layout is checked against its own decoded blueprint rather than
+against the model: 2,497 of 2,500 tiles used, no overlapping entities, nothing
+inside the roboport, every panel and accumulator touching powered ground
+without relying on the periodic wrap, and all ten poles on one wire network
+across the seam.
+
+![The legendary tile](docs/images/legendary_50_25000.png)
 
 Both blueprint strings are committed in [`blueprints/`](blueprints/README.md),
 ready to paste. The permanent-roboport one has been verified in game: it tiles,

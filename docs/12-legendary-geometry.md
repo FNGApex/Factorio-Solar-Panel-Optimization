@@ -188,7 +188,8 @@ All solved with CP-SAT (`ortools`), 8-16 workers, from
 | tile | poles | panels | accum | kW | kW/tile | % of ceiling | status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **50x50 + roboport (canonical)** | **10** | **237** | **84** | **24 885** | **9.9540** | **98.70%** | matches the arithmetic maximum |
-| **50x50, roboport credited as 4 accumulators** | **10** | **238** | **80 (+4)** | **24 990** | **9.9960** | **99.12%** | **best confirmed** |
+| 50x50, roboport credited as 4 accumulators | 10 | 238 | 80 (+4) | 24 990 | 9.9960 | 99.12% | superseded |
+| **50x50, credited, at the ceiling** | **10** | **239** | **80 (+4)** | **25 000** | **10.0000** | **100%** | **proven optimal** |
 | 18x18 | 1 | 30 | 11 | 3 150 | 9.7222 | 96.40% | **proven optimal, 1.1 s** |
 | 36x36 | 4 | 123 | 44 | 12 915 | 9.9653 | 98.81% | proven optimal, 10.7 s |
 | 54x54 | 9 | 278 | 98 | 29 190 | 10.0103 | 99.26% | proven optimal, 349 s |
