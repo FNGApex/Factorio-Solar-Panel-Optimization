@@ -40,7 +40,21 @@ mode = "reach"
 # pushing the limits".
 panels = 198
 substations = 5
-corners = true          # three forced corner substations, for tileability
+# The three forced corner substations at (8,8)/(8,40)/(40,8) come from
+# legacy/coverage_objectives.py, where they were a tileability shortcut. They
+# are OFF here because forcing them provably excludes this cell's target: the
+# decoded 8316 network carries none of the three (the 8358 network carries all
+# three). Searching with corners = true searches a space the answer is not in.
+# This is what the original author meant by "lifting some of the heavier
+# restrictions" before the permanent-roboport run finally succeeded.
+corners = false
+# Connectivity encoding. 0 is the lazy subtour-cut loop; a positive value
+# builds hop-indexed reachability up front. Depth 8 was validated against the
+# real 8316 network - it runs a five-pole chain - but measured intractable at
+# full candidate density (4959 candidates, 34.9M clause literals, zero
+# feasible points in 3600 s at 32 workers, never paging). Turn it on only
+# after pruning the candidate pool.
+max_depth = 0
 seconds = 600.0
 workers = 12
 max_rounds = 400

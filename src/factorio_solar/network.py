@@ -280,7 +280,8 @@ def compositions_for(config, budget: int):
 
 
 def sweep_placement_cover(config, *, budget: int, seconds: float = 240.0,
-                          workers: int = 8, max_rounds: int = 150):
+                          workers: int = 8, max_rounds: int = 150,
+                          max_depth: int = 0):
     """Try every composition at ``budget`` tiles until one wires up.
 
     Composition is a search parameter here rather than something the model
@@ -297,6 +298,7 @@ def sweep_placement_cover(config, *, budget: int, seconds: float = 240.0,
             return placement_cover(
                 config, budget=budget, seconds=seconds, workers=workers,
                 max_rounds=max_rounds, composition=(subs, poles),
+                max_depth=max_depth,
             )
         except NetworkError as error:
             LOG.info("stage A: %d+%d failed - %s", subs, poles, error)
@@ -800,6 +802,18 @@ def build(config) -> tuple[tuple[int, ...], tuple[int, ...]]:
         # lets the spare tiles decide how many medium poles there is room for.
         # That is the author's own parameterisation; a bare tile budget is the
         # derivation run backwards and is kept only for exploration.
+        #
+        # `max_depth` selects the connectivity encoding for every branch
+        # below. 0 - the default - is the lazy subtour-cut loop. A positive
+        # value builds hop-indexed reachability up front instead, which was
+        # measured intractable at full candidate density (34.9M clause
+        # literals, no feasible point in 3600s) and is kept as an opt-in for
+        # runs that prune the candidate pool first. It defaults off rather
+        # than absent so that a config file is the only place the choice is
+        # made; it used to be reachable from Python alone, which meant a TOML
+        # naming it was silently ignored.
+        max_depth = int(settings.get("max_depth", 0))
+
         panels = settings.get("panels")
         if panels is not None:
             from .chart import cell as chart_cell
@@ -819,6 +833,7 @@ def build(config) -> tuple[tuple[int, ...], tuple[int, ...]]:
                 max_rounds=int(settings.get("max_rounds", 400)),
                 composition=(target.substations, target.spare_tiles),
                 corners=bool(settings.get("corners", True)),
+                max_depth=max_depth,
             )
             LOG.info("network: %d substations + %d medium poles for cell "
                      "%dp/%ds", len(substations), len(poles),
@@ -831,6 +846,7 @@ def build(config) -> tuple[tuple[int, ...], tuple[int, ...]]:
                 config,
                 seconds=float(settings.get("seconds", 300.0)),
                 workers=int(settings.get("workers", 8)),
+                max_depth=max_depth,
             )
         else:
             substations, poles = sweep_placement_cover(
@@ -839,6 +855,7 @@ def build(config) -> tuple[tuple[int, ...], tuple[int, ...]]:
                 seconds=float(settings.get("seconds", 240.0)),
                 workers=int(settings.get("workers", 8)),
                 max_rounds=int(settings.get("max_rounds", 150)),
+                max_depth=max_depth,
             )
         LOG.info("network: %d substations + %d medium poles from a "
                  "placement-reach cover, %d tiles of %d",

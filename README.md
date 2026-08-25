@@ -158,6 +158,13 @@ uv run factorio-solar sweep --out results/sweep
 uv run pytest -q
 ```
 
+The suite is the record of what is verified, so its state is logged rather than
+assumed. Last full green run: **2026-08-25**, `131 passed`, on the
+`stage-a-design-chart` branch after the hop-indexed connectivity change and the
+`network.max_depth` wiring. Every run config in `config/runs/` is now covered by
+a test that actually builds its network - a gap that let `normal_50.toml` ship
+an unbuildable one.
+
 Useful flags: `--set SECTION.KEY=VALUE` overrides any run setting from the
 command line and is repeatable; `-v` / `-vv` / `-vvv` control progress detail,
 with `-vvv` surfacing the solver's own log; `--hint solution.json` warm-starts
@@ -172,7 +179,7 @@ Each subcommand's `--help` lists the rest.
 | `config/game_data.toml` | Every game constant, with its source and quote |
 | `config/runs/` | One TOML per run |
 | `tests/` | The pytest suite |
-| `docs/` | Reference documentation, 01–15 |
+| `docs/` | Reference documentation, 01–17, plus `docs/sessions/` for point-in-time session records |
 | `tools/` | Analysis scripts (trade-off charts) |
 | `blueprints/` | Ready-to-paste Factorio blueprint strings |
 | `results/` | Solver output — local, gitignored |

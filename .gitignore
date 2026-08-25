@@ -41,3 +41,7 @@ old/
 # --- OS cruft ---
 .DS_Store
 Thumbs.db
+
+# pytest writes a throwaway run config here (extends is resolved relative to
+# the file, so it cannot live in a tmp dir); removed in the test teardown
+config/runs/.test_*.toml

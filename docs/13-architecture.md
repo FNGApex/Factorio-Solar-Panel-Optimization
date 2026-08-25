@@ -151,8 +151,11 @@ original HiGHS constructors remain in `legacy/objectives.py` and
 
 ## 13.4 What is reproduced, and how it is proved
 
-`config/runs/normal_50.toml` targets the original problem. The test suite
-asserts the config layer derives the original hardcoded model exactly:
+`config/runs/normal_50.toml` targets the original problem, and carries the
+original tile's **own** network explicitly - the 5 substations and 10 medium
+poles decoded from the published blueprint - so the baseline is a deterministic
+end-to-end run rather than a search. The test suite asserts the config layer
+derives the original hardcoded model exactly:
 
 | assertion | value |
 | --- | --- |
@@ -174,9 +177,9 @@ sourced data and reproduces them exactly.
 Two paths exist.
 
 `network.build` picks the network *before* the packer runs, from
-`network.mode`: `explicit`, `lattice`, `auto`, or `cover` (a solved minimum set
-cover). A packing result is then conditional on that one network, and a minimum
-cover is not unique.
+`network.mode`: `explicit`, `lattice`, `auto`, `cover` (a solved minimum set
+cover) or `reach` (Stage A, under the placement-window rule). A packing result
+is then conditional on that one network, and a minimum cover is not unique.
 
 `cpsat.build_joint` places the distributors and the buildings in one model, so
 the positions are searched with the packing. It fixes the distributor *counts*
@@ -403,3 +406,14 @@ Options worth knowing on `solve`:
 | `lattice` | a regular grid at a given pitch |
 | `auto` | widest valid pitch, cheaper of pole/substation |
 | `cover` | **solved minimum set cover** - fewest units powering every tile without the wrap and without touching a fixed building. The only mode that reliably avoids the roboport, because a regular lattice on a 50-tile axis is forced onto row 24 or 25, inside it. |
+| `reach` | **Stage A** - a solved network under the rule the packing actually needs: every 5x5 placement window must touch a powered tile, rather than every tile being powered. Cheaper than `cover` (30 tiles is reachable, `cover` needs >= 31) and the only mode that can produce a network of the original tile's size. Necessary, not sufficient: a network can pass this rule and still be provably unpackable, so only Stage B decides. |
+
+`mode = "reach"` reads its own keys:
+
+| key | meaning |
+| --- | --- |
+| `panels` + `substations` | a **design chart cell** (§[17](17-design-chart.md)). The preferred form: accumulators follow from the ratio, and the medium poles come out of whatever tiles are spare. |
+| `budget` | a bare tile count, swept over every composition. The derivation run backwards - kept for exploration only, because the tile count is an output of the panel and accumulator counts, not an input. |
+| `corners` | force substations into three corners, the legacy tileability shortcut. Default `true`. Sufficient, not necessary - the decoded 8316 network has none of the three, so forcing them excludes it. |
+| `max_depth` | connectivity encoding. `0` (default) is the lazy subtour-cut loop; a positive value builds hop-indexed reachability up front, to that depth. Depth 8 admits the real 8316 network but was measured intractable at full candidate density: 4959 candidates, 34.9M clause literals, zero feasible points in 3600 s. Prune the candidate pool before turning it on. |
+| `seconds`, `workers`, `max_rounds` | per-solve limits and the cap on lazy-cut rounds. |

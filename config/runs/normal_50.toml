@@ -29,9 +29,28 @@ solar = 0
 accumulators = 0
 
 [network]
-mode = "lattice"
-entity = "substation"
-pitch = 25
+# The original tile's own network, decoded from the published blueprint and
+# verified tile-by-tile by tools/verify_legacy_tile.py: 2500/2500 torus cover,
+# zero overlaps, 15/15 distributors on one electric network.
+#
+# It is given explicitly because that is what makes this file a REGRESSION
+# BASELINE rather than a search: the run is deterministic, and Stage B over
+# this network reproduces 198 panels + 168 accumulators = 8316.0 kW and proves
+# it optimal (381.8 s measured, 2026-08-25).
+#
+# The previous `mode = "lattice", pitch = 25` never built at all - _lattice
+# requires the pitch to divide 50, and a substation lattice is capped at pitch
+# 18 anyway (supply area 18, and a 2x2 accumulator hides in any gap of 2 or
+# more; wire reach 18). The only divisor of 50 that passes is 10, which spends
+# 25 substations and 100 tiles against this network's 30. Nothing else on
+# 50x50 comes close, which is why the original author searched instead of
+# tiling.
+#
+# 30 network tiles is an OUTPUT, not a budget: 2500 - 9*198 - 4*168 - 16 = 30.
+mode = "explicit"
+substations  = [[5, 38], [21, 12], [21, 30], [38, 8], [39, 30]]
+medium_poles = [[5, 2], [5, 9], [5, 16], [6, 23], [6, 30],
+                [10, 46], [17, 46], [24, 46], [31, 44], [40, 44]]
 
 [solver]
 backend = "cpsat"

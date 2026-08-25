@@ -7,7 +7,7 @@ Where the work stands, what is proven, what is open, and what to run next.
 | run | grid | quality | power | kW/tile | status |
 | --- | --- | --- | --- | --- | --- |
 | original project | 50x50 | normal | 8 316 kW | 3.3264 | published reference |
-| `normal_50` | 50x50 | normal | — | — | reproduces the original model exactly (tested) |
+| `normal_50` | 50x50 | normal | 8 316 kW | 3.3264 | reproduces the original model exactly (tested), and **proven optimal** over the original tile's own network — 337.6 s, 24 workers, 2026-08-25 |
 | `legendary_50` | 50x50 | legendary | 24 885 kW | 9.9540 | verified in game |
 | **`legendary_50_temp_robo`** | **50x50** | **legendary** | **24 990 kW** | **9.9960** | **best verified, in game** |
 | `legendary_50_25000` | 50x50 | legendary | 25 000 kW | 10.0000 | needs a neighbour below, see 15.9 |
