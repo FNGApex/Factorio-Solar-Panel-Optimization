@@ -45,3 +45,7 @@ Thumbs.db
 # pytest writes a throwaway run config here (extends is resolved relative to
 # the file, so it cannot live in a tmp dir); removed in the test teardown
 config/runs/.test_*.toml
+
+# GPU work runs in its own interpreter: torch has no wheels for the 3.14 the
+# project venv uses, and the RTX 5080 (sm_120) needs a cu128 build
+.venv-gpu/
