@@ -32,11 +32,31 @@ where the packing still breathes. Coverage needs ten at minimum.
 239-panel packing with 13 holes; ten of those holes can be poles. Hinting it in
 means the search starts from a real layout with a real score instead of hunting
 for its first incumbent.
+
+What the first long runs got wrong
+----------------------------------
+Two things, both invisible from the incumbent log, cost about thirty core-days.
+
+*The objective bound never moved.* It sat at 4 935 - one for every lit indicator
+in the model - because nothing tied that sum to the 239 and 80 placements. Two
+redundant caps fix it and the bound reaches 319 in seconds. This matters far
+beyond speed: the interesting outcome here is a *proof of impossibility*, and a
+run reports one only by finishing OPTIMAL at 318. While the bound was stuck at
+the trivial value, no amount of searching could ever have said so.
+
+*The hint was an anchor, not a start.* Hinting a complete assignment left the
+search repairing the witness and nothing else - after seven hours the incumbent
+was the witness back verbatim, every entity on its original tile. Set
+`HINT_MODE=poles` to keep the network and free the packing, or `none` for a cold
+start, and run seeds in parallel rather than one long arm.
+
+Environment knobs: `HINT_MODE` (full|poles|none), `SEED`, `TAG`, `SEARCH_LOG`.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -109,6 +129,7 @@ def build(conf, n_poles: int, panels: int, accumulators: int):
                               ("accumulator", conf.accumulator.size,
                                accumulators)):
         bag = {}
+        kind_lit = []
         for root in range(area):
             tiles = torus.footprint(root, size)
             if reserved[tiles].any():
@@ -133,7 +154,21 @@ def build(conf, n_poles: int, panels: int, accumulators: int):
                 model.add_implication(lit, var)
                 model.add_bool_or([lit.negated(), *reachable.values()])
                 lit_terms.append(lit)
+                kind_lit.append(lit)
         model.add(sum(bag.values()) == count)
+        # Redundant to a human, decisive to the solver. Only `count` of this
+        # kind are ever placed, so at most `count` can ever be lit - but nothing
+        # in the linearised model said so, and the relaxation was free to
+        # believe every one of the ~4 900 lit indicators could be true at once.
+        # The objective bound therefore sat at 4 935 and never moved: seven
+        # hours, thirty workers, not one unit of progress. With these two lines
+        # the bound reaches 319 in about three seconds.
+        #
+        # This is what makes the impossibility verdict reachable at all. A run
+        # that finishes at 318 OPTIMAL is a machine proof that no standalone
+        # 25 000 kW tile exists; while the bound was stuck at 4 935 that outcome
+        # could never be reported, however long the search ran.
+        model.add(sum(kind_lit) <= count)
         bags[kind] = bag
 
     for tile in range(area):
@@ -218,6 +253,23 @@ def main():
     panels = int(sys.argv[6]) if len(sys.argv) > 6 else PANELS
     accumulators = int(sys.argv[7]) if len(sys.argv) > 7 else ACCUMULATORS
 
+    # Knobs you sweep across parallel arms rather than retype. Positional
+    # arguments are already seven deep; these belong in the environment.
+    #
+    #   HINT_MODE  full  hint the whole witness (the old, only behaviour)
+    #              poles hint only the ten pole positions
+    #              none  ignore the hint file entirely
+    #   SEED       CP-SAT random seed; 0 leaves the default
+    #   TAG        suffix for output filenames, so arms cannot clobber each other
+    #   SEARCH_LOG path for CP-SAT's own search log
+    hint_mode = os.environ.get("HINT_MODE", "full").lower()
+    seed = int(os.environ.get("SEED", "0"))
+    tag = os.environ.get("TAG", "")
+    search_log = os.environ.get("SEARCH_LOG")
+    if hint_mode not in ("full", "poles", "none"):
+        sys.exit(f"HINT_MODE must be full, poles or none - got {hint_mode!r}")
+    suffix = f"_{tag}" if tag else ""
+
     conf = cfg.load(config_path)
     OUT.mkdir(parents=True, exist_ok=True)
     print(f"{conf.name}: up to {n_poles} poles, {panels} panels, "
@@ -228,14 +280,14 @@ def main():
     model, handles = build(conf, n_poles, panels, accumulators)
     print(f"model built in {time.monotonic() - started:.1f}s", flush=True)
 
-    if hint_path:
+    if hint_path and hint_mode != "none":
         witness = json.loads(Path(hint_path).read_text())
         panel_key = "solar_panels" if "solar_panels" in witness else "panels"
-        panels = {conf.index(r, c) for r, c in witness[panel_key]}
-        accumulators = {conf.index(r, c) for r, c in witness["accumulators"]}
+        hint_panels = {conf.index(r, c) for r, c in witness[panel_key]}
+        hint_accs = {conf.index(r, c) for r, c in witness["accumulators"]}
         used = set()
-        for roots, size in ((panels, conf.solar.size),
-                            (accumulators, conf.accumulator.size)):
+        for roots, size in ((hint_panels, conf.solar.size),
+                            (hint_accs, conf.accumulator.size)):
             for root in roots:
                 used.update(int(t) for t in handles["torus"].footprint(root, size))
         for root in conf.roboport_positions:
@@ -248,23 +300,63 @@ def main():
             pole_hint = {conf.index(r, c) for r, c in witness["medium_poles"]}
         else:
             pole_hint = set(greedy_poles(conf, holes, n_poles))
-        for root, var in handles["panels"].items():
-            model.add_hint(var, int(root in panels))
-        for root, var in handles["accumulators"].items():
-            model.add_hint(var, int(root in accumulators))
+        # A complete assignment is not a starting point, it is an anchor. Two
+        # 24-hour-class runs both went 0 -> 3 -> 317 inside two seconds and then
+        # sat there; the 317 incumbent was the witness back verbatim, every
+        # panel, accumulator and pole on its original tile. The search never
+        # left the hint's basin. docs/15-status.md 15.5 recorded exactly this
+        # for the 100x100 and the lesson was not carried over. HINT_MODE=poles
+        # keeps the network - the part that took longest to find - and lets the
+        # packing move underneath it.
+        if hint_mode == "full":
+            for root, var in handles["panels"].items():
+                model.add_hint(var, int(root in hint_panels))
+            for root, var in handles["accumulators"].items():
+                model.add_hint(var, int(root in hint_accs))
         for root, var in handles["poles"].items():
             model.add_hint(var, int(root in pole_hint))
-        print(f"hinted from {hint_path}: {len(panels)} panels, "
-              f"{len(accumulators)} accumulators, {len(holes)} holes, "
+        what = ("packing and network" if hint_mode == "full"
+                else "network only, packing free")
+        print(f"hinted from {hint_path} ({what}): {len(hint_panels)} panels, "
+              f"{len(hint_accs)} accumulators, {len(holes)} holes, "
               f"{len(pole_hint)} of them poles", flush=True)
+    elif hint_path:
+        print(f"hint {hint_path} ignored (HINT_MODE=none): cold start",
+              flush=True)
 
     solver = cp_model.CpSolver()
     solver.parameters.num_workers = workers
     solver.parameters.max_time_in_seconds = seconds
-    live = OUT / f"live_{conf.name}_{n_poles}poles.json"
+    # The caps above only pay off once the linear relaxation is strong enough to
+    # use them.
+    solver.parameters.linearization_level = 2
+    if seed:
+        # Run-to-run variance on this model is enormous: one seed found 318 at
+        # 1 858 s, another found nothing in seven hours. Several short seeds beat
+        # one long run, and a seed you can name is a run you can reproduce.
+        solver.parameters.random_seed = seed
+    log_handle = None
+    if search_log:
+        # Without this, silence is undiagnosable - only incumbent callbacks are
+        # visible, and a search that is working hard looks identical to one that
+        # is stuck.
+        log_handle = open(search_log, "w")
+        solver.parameters.log_search_progress = True
+        solver.parameters.log_to_stdout = False
+        solver.log_callback = lambda line: (log_handle.write(line + "\n"),
+                                            log_handle.flush())
+        print(f"search log -> {search_log}", flush=True)
+    live = OUT / f"live_{conf.name}_{n_poles}poles{suffix}.json"
     progress = Progress(handles["target"], handles, conf, live)
     print(f"best-so-far written to {live} on every improvement", flush=True)
-    status = solver.solve(model, progress)
+    if seed or tag:
+        print(f"seed {seed or 'default'}, hint mode {hint_mode}, "
+              f"tag {tag or '(none)'}", flush=True)
+    try:
+        status = solver.solve(model, progress)
+    finally:
+        if log_handle:
+            log_handle.close()
     name = solver.status_name(status)
     print(f"status {name} after {solver.wall_time:.1f}s", flush=True)
 
@@ -297,7 +389,7 @@ def main():
     payload["roboport_slot_count"] = len(blocks)
     print(f"4x4 accumulator blocks that could host the roboport: {len(blocks)}",
           flush=True)
-    path = OUT / f"soft_{conf.name}_{n_poles}poles.json"
+    path = OUT / f"soft_{conf.name}_{n_poles}poles{suffix}.json"
     path.write_text(json.dumps(payload, indent=2))
     print(f"{lit}/{handles['target']} powered, {dark} dark -> {path}",
           flush=True)

@@ -39,7 +39,7 @@ from ortools.sat.python import cp_model
 from factorio_solar import config as cfg
 
 CONFIG = "config/runs/legendary_50_temp_robo.toml"
-WITNESS = Path("results/overnight/relax_239.json")
+WITNESS = Path("results/archive/overnight/relax_239.json")
 OUT = Path("results/relocation")
 
 
