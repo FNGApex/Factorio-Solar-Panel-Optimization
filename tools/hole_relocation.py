@@ -38,7 +38,7 @@ from ortools.sat.python import cp_model
 
 from factorio_solar import config as cfg
 
-CONFIG = "config/runs/legendary_50_temp_robo.toml"
+CONFIG = "config/runs/nauvis_legendary_replaceable_24990kw.toml"
 WITNESS = Path("results/archive/overnight/relax_239.json")
 OUT = Path("results/relocation")
 

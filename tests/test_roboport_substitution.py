@@ -14,8 +14,8 @@ import pytest
 from factorio_solar import config as cfg
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAIN = ROOT / "config" / "runs" / "legendary_50.toml"
-CREDITED = ROOT / "config" / "runs" / "legendary_50_temp_robo.toml"
+PLAIN = ROOT / "config" / "runs" / "nauvis_legendary_permanent_24885kw.toml"
+CREDITED = ROOT / "config" / "runs" / "nauvis_legendary_replaceable_24990kw.toml"
 
 
 def test_default_is_no_credit():

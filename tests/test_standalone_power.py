@@ -12,7 +12,7 @@ from factorio_solar.backends import cpsat
 
 
 def _config():
-    return cfg.load("config/runs/legendary_50_temp_robo.toml")
+    return cfg.load("config/runs/nauvis_legendary_replaceable_24990kw.toml")
 
 
 def test_physical_extent_does_not_wrap():
@@ -64,14 +64,14 @@ def test_standalone_run_rejects_a_placement_the_torus_would_allow():
 
 def test_shipped_tiling_configs_demand_standalone_power():
     """Every config whose blueprint is meant to be pasted carries the flag."""
-    for name in ("legendary_50", "legendary_50_temp_robo",
-                 "legendary_50_swap_robo", "legendary_100_temp_robo"):
+    for name in ("nauvis_legendary_permanent_24885kw", "nauvis_legendary_replaceable_24990kw",
+                 "nauvis_legendary_none_target25000kw", "nauvis_100x100_legendary_replaceable_96600kw"):
         conf = cfg.load(f"config/runs/{name}.toml")
         assert conf.constraints.get("standalone_power") is True, name
 
 
 def test_reference_tiles_stay_periodic():
     """The small reference tiles legitimately lean on their own copies."""
-    for name in ("legendary_18", "legendary_36", "legendary_54"):
+    for name in ("nauvis_18x18_legendary_none_3150kw", "nauvis_36x36_legendary_none_12915kw", "nauvis_54x54_legendary_none_29190kw"):
         conf = cfg.load(f"config/runs/{name}.toml")
         assert not conf.constraints.get("standalone_power", False), name

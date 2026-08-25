@@ -7,8 +7,8 @@ quality and belong to the provenance tree.
 
 | File | Power | Contents | Network |
 | --- | --- | --- | --- |
-| `normal_50_temporary_roboport_8358.txt` | **8358 kW** | 199 solar panels, 165 accumulators, 1 roboport | 7 substations, 5 medium poles (33 tiles) |
-| `normal_50_permanent_roboport_8316.txt` | 8316 kW | 198 solar panels, 168 accumulators, 1 roboport | 5 substations, 10 medium poles (30 tiles) |
+| `nauvis_normal_replaceable_8358kw.txt` | **8358 kW** | 199 solar panels, 165 accumulators, 1 roboport | 7 substations, 5 medium poles (33 tiles) |
+| `nauvis_normal_permanent_8316kw.txt` | 8316 kW | 198 solar panels, 168 accumulators, 1 roboport | 5 substations, 10 medium poles (30 tiles) |
 
 Both **exact-cover all 2500 tiles of the torus** with zero overlap, verified by
 `tools/verify_legacy_tile.py`. Entities whose footprint crosses the seam are
@@ -31,5 +31,5 @@ Verify either yourself:
 
 ```bash
 uv run python tools/verify_legacy_tile.py \
-    legacy/blueprints/normal_50_permanent_roboport_8316.txt
+    legacy/blueprints/nauvis_normal_permanent_8316kw.txt
 ```

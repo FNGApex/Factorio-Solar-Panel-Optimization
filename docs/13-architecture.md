@@ -8,14 +8,14 @@ keeps the mathematics and replaces the plumbing.
 config/
   game_data.toml               game constants + provenance   (data, not code)
   runs/
-    normal_50.toml             the original problem, reproduced exactly
-    legendary_18.toml          smallest optimal legendary tile
-    legendary_36.toml          unconstrained reference tile
-    legendary_50.toml          legendary components on the original grid
-    legendary_50_temp_robo.toml  the tile to build (roboport credited)
-    legendary_50_mixed.toml    one substation in place of one pole
-    legendary_54.toml          unconstrained reference tile
-    legendary_100_temp_robo.toml  four logistic cells
+    nauvis_normal_permanent_8316kw.toml                    the original problem, reproduced exactly
+    nauvis_18x18_legendary_none_3150kw.toml                smallest optimal legendary tile
+    nauvis_36x36_legendary_none_12915kw.toml               unconstrained reference tile
+    nauvis_legendary_permanent_24885kw.toml                legendary components on the original grid
+    nauvis_legendary_replaceable_24990kw.toml              the tile to build (roboport credited)
+    nauvis_legendary_replaceable_target25000kw_mixed.toml  one substation in place of one pole
+    nauvis_54x54_legendary_none_29190kw.toml               unconstrained reference tile
+    nauvis_100x100_legendary_replaceable_96600kw.toml      four logistic cells
 src/factorio_solar/
   config.py                    load, validate, derive the exact power model
   geometry.py                  torus windows, footprints, supply masks
@@ -40,11 +40,11 @@ grid, a quality per entity, a network and solver settings, and point at the
 game data with `extends`.
 
 ```toml
-# config/runs/legendary_36.toml
+# config/runs/nauvis_36x36_legendary_none_12915kw.toml
 extends = "../game_data.toml"
 
 [run]
-name = "legendary_36"
+name = "nauvis_36x36_legendary_none_12915kw"
 allow_unverified = false
 
 [grid]
@@ -71,7 +71,7 @@ time_limit_s = 300.0
 Any run setting can be overridden without editing a file:
 
 ```bash
-uv run factorio-solar solve config/runs/legendary_36.toml --set solver.workers=8
+uv run factorio-solar solve config/runs/nauvis_36x36_legendary_none_12915kw.toml --set solver.workers=8
 ```
 
 ### Provenance is enforced, not documented
@@ -151,7 +151,7 @@ original HiGHS constructors remain in `legacy/objectives.py` and
 
 ## 13.4 What is reproduced, and how it is proved
 
-`config/runs/normal_50.toml` targets the original problem, and carries the
+`config/runs/nauvis_normal_permanent_8316kw.toml` targets the original problem, and carries the
 original tile's **own** network explicitly - the 5 substations and 10 medium
 poles decoded from the published blueprint - so the baseline is a deterministic
 end-to-end run rather than a search. The test suite asserts the config layer
@@ -212,14 +212,14 @@ levels, plus an independent log file.
 | `--log-file PATH` | writes **everything at DEBUG** regardless of what the console shows |
 
 ```bash
-uv run factorio-solar solve config/runs/legendary_50.toml -v \
-    --log-file results/legendary_50.log
+uv run factorio-solar solve config/runs/nauvis_legendary_permanent_24885kw.toml -v \
+    --log-file results/nauvis_legendary_permanent_24885kw.log
 ```
 
 A `-v` run looks like this — seven lines for a complete solve:
 
 ```
-run 'legendary_18' from config/runs/legendary_18.toml
+run 'nauvis_18x18_legendary_none_3150kw' from config/runs/nauvis_18x18_legendary_none_3150kw.toml
 network: 1 medium_pole on a pitch-18 lattice (supply 17, gap 1, wire reach 19)
 grid 18x18 = 324 tiles, 1 blocked by network, 289 powered
 model: 635 booleans, at-most-one tile constraints, objective 21*z = min(2205*Np, 6250*Na)
@@ -236,7 +236,7 @@ was throttled. The log file records every single one with timestamps, so a long
 run can be analysed afterwards:
 
 ```
-2026-08-22 16:12:05,609 INFO  factorio_solar: run 'legendary_18' from ...
+2026-08-22 16:12:05,609 INFO  factorio_solar: run 'nauvis_18x18_legendary_none_3150kw' from ...
 2026-08-22 16:12:05,609 DEBUG factorio_solar:   N_a / N_p          441/1250 = 0.352800
 2026-08-22 16:12:05,610 INFO  factorio_solar.network: network: 1 medium_pole on a pitch-18 lattice ...
 ```
@@ -270,7 +270,7 @@ within 1% of the final value appeared in well under a tenth of the total time.
 **Practical guidance.**
 
 * **Always set a time limit.** `--seconds 300` on the canonical 50x50 tile gives
-  a buildable answer. The default in `config/runs/legendary_50.toml` is
+  a buildable answer. The default in `config/runs/nauvis_legendary_permanent_24885kw.toml` is
   1800 s.
 * **Judge progress from the bound**, not the clock. If the gap is under ~0.5%
   the remaining time buys certainty, not power.

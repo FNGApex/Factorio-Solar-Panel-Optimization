@@ -9,8 +9,8 @@ import pytest
 from factorio_solar import config as cfg
 
 ROOT = Path(__file__).resolve().parents[1]
-NORMAL = ROOT / "config" / "runs" / "normal_50.toml"
-LEGENDARY = ROOT / "config" / "runs" / "legendary_50.toml"
+NORMAL = ROOT / "config" / "runs" / "nauvis_normal_permanent_8316kw.toml"
+LEGENDARY = ROOT / "config" / "runs" / "nauvis_legendary_permanent_24885kw.toml"
 
 
 @pytest.fixture(scope="module")
@@ -94,7 +94,7 @@ def test_unverified_values_are_reported_when_allowed(tmp_path):
 
 def test_shipped_game_data_is_fully_verified():
     """Every value the shipped runs use must be sourced."""
-    for run in ("normal_50.toml", "legendary_50.toml", "legendary_18.toml"):
+    for run in ("nauvis_normal_permanent_8316kw.toml", "nauvis_legendary_permanent_24885kw.toml", "nauvis_18x18_legendary_none_3150kw.toml"):
         loaded = cfg.load(ROOT / "config" / "runs" / run)
         assert not loaded.unverified, f"{run} uses unverified data: {loaded.unverified}"
 
@@ -120,7 +120,7 @@ def test_unknown_quality_is_rejected(tmp_path):
 
 # --- the 50x50 roboport-logistics constraint --------------------------------
 
-CANONICAL = ROOT / "config" / "runs" / "legendary_50.toml"
+CANONICAL = ROOT / "config" / "runs" / "nauvis_legendary_permanent_24885kw.toml"
 
 
 def test_canonical_run_is_fifty_by_fifty_with_a_central_roboport():

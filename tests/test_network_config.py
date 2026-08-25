@@ -24,7 +24,7 @@ def _reach_config(extra):
     It has to live under ``config/runs`` because ``extends`` is resolved
     relative to the file.
     """
-    source = (RUNS / "normal_50_stage_a.toml").read_text()
+    source = (RUNS / "nauvis_normal_permanent_target8316kw_stage-a.toml").read_text()
     head, _, _ = source.partition("[network]")
     path = RUNS / ".test_reach.toml"
     path.write_text(head + "[network]\nmode = \"reach\"\n" + extra)
@@ -103,7 +103,7 @@ def _buildable_runs():
 
 @pytest.mark.parametrize("name", list(_buildable_runs()))
 def test_run_config_builds_its_network(name):
-    """`normal_50.toml` shipped for months with a network that could not build.
+    """`nauvis_normal_permanent_8316kw.toml` shipped for months with a network that could not build.
 
     Nothing caught it: the tests that load this config only read `config.power`
     and never reach `network.build()`. This is that missing assertion.
@@ -112,13 +112,13 @@ def test_run_config_builds_its_network(name):
     assert substations or poles
 
 
-def test_normal_50_is_the_original_network():
+def test_nauvis_normal_permanent_8316kw_is_the_original_network():
     """The baseline must carry the decoded 8316 tile's own network.
 
     Coordinates come from tools/verify_legacy_tile.py over
-    legacy/blueprints/normal_50_permanent_roboport_8316.txt.
+    legacy/blueprints/nauvis_normal_permanent_8316kw.txt.
     """
-    config = cfg.load(RUNS / "normal_50.toml")
+    config = cfg.load(RUNS / "nauvis_normal_permanent_8316kw.toml")
     substations, poles = net.build(config)
     assert len(substations) == 5 and len(poles) == 10
     # 30 tiles is what 198 panels + 168 accumulators + the roboport leave over

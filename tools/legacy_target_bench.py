@@ -224,7 +224,7 @@ HEADER = (f"{'arm':>16} {'wrk':>4}  {'build':>8} {'target':>9} {'proof':>9}  "
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path,
-                        default=ROOT / "config" / "runs" / "normal_50.toml")
+                        default=ROOT / "config" / "runs" / "nauvis_normal_permanent_8316kw.toml")
     parser.add_argument("--stage", default="joint", choices=("joint", "b"))
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--sweep-workers", type=str, default=None,

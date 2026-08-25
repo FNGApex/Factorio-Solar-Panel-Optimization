@@ -1,8 +1,9 @@
-# THE canonical problem. The grid is 50x50 and that is not negotiable.
+# Four logistic cells in one tile. Same roboport density as nauvis_legendary_permanent_24885kw;
+# the only gain is packing rounding across 4x the area (+0.21% expected).
 #
 # A roboport's logistic (orange) area is exactly 50x50 tiles, and two roboports
-# join the same logistic network when their areas touch. A 50x50 tile with one
-# central roboport is therefore the only geometry whose copies link up and
+# join the same logistic network when their areas touch. This tile is 2x2 such
+# cells, each with its own centred roboport, so its copies still link up and
 # stack indefinitely in every direction - which is what makes the blueprint
 # usable as an infinitely tileable, self-constructing power block.
 #
@@ -12,7 +13,7 @@
 extends = "../game_data.toml"
 
 [run]
-name = "legendary_50"
+name = "nauvis_100x100_legendary_replaceable_96600kw"
 allow_unverified = false
 
 [constraints]
@@ -26,8 +27,8 @@ standalone_power = true
 roboport_logistics = true
 
 [grid]
-rows = 50
-cols = 50
+rows = 100
+cols = 100
 periodic = true
 
 [quality]
@@ -39,24 +40,19 @@ roboport    = "legendary"
 
 [roboports]
 # a 4x4 roboport anchored at (23,23) spans 23..26, centred on tile 25
-positions = [[23, 23]]
+positions = [[23, 23], [23, 73], [73, 23], [73, 73]]
+# Each roboport is removed after construction and its 16 tiles refilled
+# with 4 accumulators, so all four are credited as 16 accumulators.
+accumulator_substitution = 4.0
 
 [network]
-# Solved as a minimum set cover, not assumed as a lattice.
-#
-# Two rules a regular lattice cannot satisfy at once here:
-#   * every tile must be powered WITHOUT the toroidal wrap, or a standalone
-#     tile has dark edges until a neighbour is placed;
-#   * no pole may sit inside the roboport.
-# On a 50-tile axis a 3-pole grid is forced onto row/column 24 or 25, which is
-# inside a roboport spanning 23..26 - so the lattice always collides. The
-# minimum cover that avoids it needs 10 poles, one more than the lattice, and
-# costs nothing in power because the panel count still binds.
+# Minimum set cover for the 100x100: 38 poles, two fewer than tiling the 50x50
+# network 2x2, which buys two extra tiles of packing slack.
 mode = "cover"
 entity = "medium_pole"
 
 [solver]
 backend = "cpsat"
 workers = 30
-time_limit_s = 1800.0
+time_limit_s = 21600.0
 log = false

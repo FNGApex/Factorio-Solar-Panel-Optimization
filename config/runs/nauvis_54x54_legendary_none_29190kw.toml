@@ -1,4 +1,4 @@
-# A 36x36 period on the optimal 18x18 pole pitch: 2x2 copies of the 18x18
+# A 54x54 period on the optimal 18x18 pole pitch: 3x3 copies of the 18x18
 # tile solved as one period, so the solver may pack across the cell seams.
 #
 # Why pitch 18 with one 1x1 pole:
@@ -11,12 +11,12 @@
 extends = "../game_data.toml"
 
 [run]
-name = "legendary_36"
+name = "nauvis_54x54_legendary_none_29190kw"
 allow_unverified = false
 
 [grid]
-rows = 36
-cols = 36
+rows = 54
+cols = 54
 periodic = true
 
 [quality]

@@ -37,7 +37,7 @@ THEMES = {
                   waste="#ff6f61", sub="#6fa8d0", robo="#c06a86"),
 }
 
-CONFIG = "config/runs/legendary_50_temp_robo.toml"
+CONFIG = "config/runs/nauvis_legendary_replaceable_24990kw.toml"
 
 
 # ---------------------------------------------------------------------------

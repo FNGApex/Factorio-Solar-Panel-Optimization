@@ -11,7 +11,7 @@ def test_joint_matches_staged_optimum_on_18x18():
     The staged model is given the lattice pole; the joint model has to find a
     pole position for itself. Both should reach 3150 kW.
     """
-    config = cfg.load("config/runs/legendary_18.toml")
+    config = cfg.load("config/runs/nauvis_18x18_legendary_none_3150kw.toml")
 
     substations, poles = network.build(config)
     staged_model, staged_handles = cpsat.build_stage_b(
@@ -31,7 +31,7 @@ def test_joint_matches_staged_optimum_on_18x18():
 
 def test_joint_reports_the_network_it_chose():
     """A joint solution carries its own network, not the config's."""
-    config = cfg.load("config/runs/legendary_18.toml")
+    config = cfg.load("config/runs/nauvis_18x18_legendary_none_3150kw.toml")
     model, handles = cpsat.build_joint(config, medium_poles=1,
                                        self_contained=False)
     solution = cpsat.solve(config, model, handles, workers=4, seconds=120)
@@ -49,7 +49,7 @@ def test_joint_reports_the_network_it_chose():
 
 
 def test_joint_needs_a_distributor():
-    config = cfg.load("config/runs/legendary_18.toml")
+    config = cfg.load("config/runs/nauvis_18x18_legendary_none_3150kw.toml")
     try:
         cpsat.build_joint(config)
     except ValueError as error:

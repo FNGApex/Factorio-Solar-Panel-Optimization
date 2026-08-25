@@ -48,7 +48,7 @@ Four tests pin the wiring, and they patch the entry points rather than solving,
 because the failure mode is silence: a key that never leaves `build()` reads as
 configured and changes nothing.
 
-`config/runs/normal_50_stage_a.toml` also had `corners = true`, which the
+`config/runs/nauvis_normal_permanent_target8316kw_stage-a.toml` also had `corners = true`, which the
 handoff's mistake #3 calls out: the three forced corner substations come from
 the legacy tileability shortcut, the decoded 8316 network carries **none** of
 them, so forcing them searches a space that cannot contain the target. Flipped
@@ -56,7 +56,7 @@ to `false`, with the evidence in the comment.
 
 ## Item 4 — the baseline config, fixed
 
-`config/runs/normal_50.toml` documented itself as the regression baseline and
+`config/runs/nauvis_normal_permanent_8316kw.toml` documented itself as the regression baseline and
 could not build its network:
 
 ```text
@@ -94,8 +94,8 @@ That makes the baseline deterministic and end-to-end. Run this session to
 confirm it, rather than inferred from the earlier Stage B measurement:
 
 ```text
-uv run python -m factorio_solar.cli solve config/runs/normal_50.toml \
-    --workers 24 --seconds 900 --output results/baseline/normal_50.json
+uv run python -m factorio_solar.cli solve config/runs/nauvis_normal_permanent_8316kw.toml \
+    --workers 24 --seconds 900 --output results/baseline/nauvis_normal_permanent_8316kw.json
 
 status        OPTIMAL (proven optimal)
 power         8316.0000 kW (3.3264 kW/tile)

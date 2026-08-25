@@ -21,13 +21,13 @@ RUNS = Path(__file__).resolve().parent.parent / "config" / "runs"
 @pytest.fixture(scope="module")
 def permanent():
     """Permanent roboport: it occupies 16 tiles and stores nothing."""
-    return cfgmod.load(RUNS / "normal_50.toml")
+    return cfgmod.load(RUNS / "nauvis_normal_permanent_8316kw.toml")
 
 
 @pytest.fixture(scope="module")
 def replaced(tmp_path_factory):
     """Roboport pulled after construction and refilled with 4 accumulators."""
-    source = (RUNS / "normal_50.toml").read_text()
+    source = (RUNS / "nauvis_normal_permanent_8316kw.toml").read_text()
     source = source.replace("extends = \"../game_data.toml\"",
                             f"extends = \"{RUNS.parent / 'game_data.toml'}\"")
     source = source.replace("[roboports]",

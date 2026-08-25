@@ -20,7 +20,7 @@ the permanent-roboport one. Asked as a decision problem - fix the panel and
 accumulator counts, demand an exact cover - CP-SAT settles a network in about
 0.03 s, so a scan of hundreds is minutes.
 
-    uv run python tools/stage_loop.py config/runs/normal_50_stage_a.toml \
+    uv run python tools/stage_loop.py config/runs/nauvis_normal_permanent_target8316kw_stage-a.toml \
         --scan 200 --out results/loop --blueprint
 
 The oracle is exact: INFEASIBLE is a proof that this network cannot host the

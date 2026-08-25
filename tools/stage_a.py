@@ -15,8 +15,8 @@ provably cannot fit inside the 30 network tiles the legacy 8316 tile spends:
 covering 2500 tiles at 81 tiles-per-tile-spent needs 31. Under the reach rule a
 substation serves 22x22 for 4 tiles - 121 per tile spent - so 21 suffice.
 
-    uv run python tools/stage_a.py config/runs/normal_50_stage_a.toml \
-        --out results/stage_a_normal_50.json
+    uv run python tools/stage_a.py config/runs/nauvis_normal_permanent_target8316kw_stage-a.toml \
+        --out results/nauvis_normal_permanent_target8316kw_stage-a.json
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from factorio_solar import network as netmod      # noqa: E402
 from factorio_solar.geometry import Torus         # noqa: E402
 from factorio_solar.runlog import configure       # noqa: E402
 
-# legacy/blueprints/normal_50_permanent_roboport_8316.txt, decoded
+# legacy/blueprints/nauvis_normal_permanent_8316kw.txt, decoded
 LEGACY_8316 = {
     "substations": [(5, 38), (21, 12), (21, 30), (38, 8), (39, 30)],
     "medium_poles": [(5, 2), (5, 9), (5, 16), (6, 23), (6, 30),

@@ -300,13 +300,13 @@ ever placed with all its neighbours present.
 
 **50x50, one central legendary roboport at (23,23), ten legendary medium poles
 from the minimum set cover** (`network.mode = "cover"`; the solved positions
-are in `results/legendary_50.json`). Nine poles cover the area but cannot avoid
+are in `results/nauvis_legendary_permanent_24885kw.json`). Nine poles cover the area but cannot avoid
 the roboport (§12.3).
 
 Reproduce with:
 
 ```bash
-uv run factorio-solar solve config/runs/legendary_50.toml --blueprint -v
+uv run factorio-solar solve config/runs/nauvis_legendary_permanent_24885kw.toml --blueprint -v
 ```
 
 The result is **24 885 kW**: 237 legendary solar panels, 84 legendary
@@ -317,14 +317,14 @@ before closing its own gap. That is 9.9540 kW/tile against
 a 9.9844 ceiling once the poles and roboport are paid for — 99.7% of what this
 network can possibly deliver, and 2.99x the original 8316 kW tile.
 
-The blueprint is `results/legendary_50.txt`, with absolute 50x50 snapping so
+The blueprint is `results/nauvis_legendary_permanent_24885kw.txt`, with absolute 50x50 snapping so
 copies align into one continuous logistic network.
 
 The configuration declares the constraint explicitly, and the loader rejects
 any attempt to change the grid:
 
 ```
-$ factorio-solar config config/runs/legendary_50.toml --set grid.rows=36
+$ factorio-solar config config/runs/nauvis_legendary_permanent_24885kw.toml --set grid.rows=36
 configuration error:
 constraints.roboport_logistics requires a grid that is a whole number of 50x50
 roboport logistic areas, but this run is 36x50. The roboport logistic area is
@@ -332,7 +332,7 @@ exactly 50x50; only that pitch lets roboport networks link up and tile
 indefinitely.
 ```
 
-`legendary_36.toml` and `legendary_54.toml` remain in `config/runs/` as
+`nauvis_36x36_legendary_none_12915kw.toml` and `nauvis_54x54_legendary_none_29190kw.toml` remain in `config/runs/` as
 unconstrained reference points for measuring what the logistics requirement
 costs, not as candidates.
 
@@ -397,7 +397,7 @@ That refutes the hand-placed network, not the shape. Searching the positions
 jointly with the packing instead of fixing them first,
 
 ```bash
-uv run factorio-solar solve config/runs/legendary_50_mixed.toml \
+uv run factorio-solar solve config/runs/nauvis_legendary_replaceable_target25000kw_mixed.toml \
     --search-substations 1 --search-poles 9 --exact-cover -v
 ```
 
@@ -407,4 +407,4 @@ exist. The 2.95 s INFEASIBLE was a property of the placement, and a minimum
 cover is not unique, so any negative result on a fixed network is conditional
 on that network.
 
-Kept as `config/runs/legendary_50_mixed.toml`.
+Kept as `config/runs/nauvis_legendary_replaceable_target25000kw_mixed.toml`.

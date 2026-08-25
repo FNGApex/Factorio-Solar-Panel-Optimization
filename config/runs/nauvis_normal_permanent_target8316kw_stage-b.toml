@@ -12,7 +12,7 @@
 extends = "../game_data.toml"
 
 [run]
-name = "normal_50_stage_b"
+name = "nauvis_normal_permanent_target8316kw_stage-b"
 allow_unverified = false
 
 [grid]

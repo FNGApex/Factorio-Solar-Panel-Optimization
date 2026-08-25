@@ -23,7 +23,7 @@ preserved under `legacy/`.
 │
 ├── config/
 │   ├── game_data.toml                   sourced-and-verified game constants
-│   └── runs/                            run definitions (legendary_50.toml, …)
+│   └── runs/                            run definitions (nauvis_legendary_permanent_24885kw.toml, …)
 │
 ├── tests/                               pytest suite
 │   ├── test_config.py                   config loading and verification rules

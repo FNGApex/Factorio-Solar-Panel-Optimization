@@ -7,7 +7,7 @@
 # then remove it and drop the four accumulators back in.
 #
 # Two things follow, and both make the problem easier than
-# legendary_50_temp_robo:
+# nauvis_legendary_replaceable_24990kw:
 #
 #   * The centre is no longer an obstacle. A 3x3 pole lattice at rows and
 #     columns {8, 24, 41} covers the whole tile, so the network costs 9 tiles
@@ -28,7 +28,7 @@
 extends = "../game_data.toml"
 
 [run]
-name = "legendary_50_swap_robo"
+name = "nauvis_legendary_none_target25000kw"
 allow_unverified = false
 
 [constraints]

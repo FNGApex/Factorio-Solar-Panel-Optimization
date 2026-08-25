@@ -41,7 +41,7 @@ LEGACY_DESIGN = dict(panels=198, accumulators=168, substations=5,
 
 @pytest.fixture(scope="module")
 def normal():
-    return cfgmod.load(RUNS / "normal_50.toml")
+    return cfgmod.load(RUNS / "nauvis_normal_permanent_8316kw.toml")
 
 
 @pytest.fixture(scope="module")
@@ -151,9 +151,9 @@ def test_the_design_is_panel_bound_not_storage_bound(normal_board):
 
 BENCHMARK = [
     # run config, solved result, distributor, expected kW, expected gap
-    ("legendary_50.toml", "legendary_50.json", 24885.0, 0.0),
-    ("legendary_50_temp_robo.toml", "legendary_50_temp_robo.json", 24990.0, 10.0),
-    ("legendary_50_temp_robo.toml", "legendary_50_25000.json", 25000.0, 0.0),
+    ("nauvis_legendary_permanent_24885kw.toml", "nauvis_legendary_permanent_24885kw.json", 24885.0, 0.0),
+    ("nauvis_legendary_replaceable_24990kw.toml", "nauvis_legendary_replaceable_24990kw.json", 24990.0, 10.0),
+    ("nauvis_legendary_replaceable_24990kw.toml", "nauvis_legendary_replaceable_25000kw.json", 25000.0, 0.0),
 ]
 
 
@@ -174,7 +174,7 @@ def test_solver_output_scored_against_the_sweep(run, result, expected_kw,
 
 def test_the_legendary_sweep_finds_the_25000_kw_ceiling():
     """The video's method, at legendary, derives the 239/80 tile on its own."""
-    config = cfgmod.load(RUNS / "legendary_50_temp_robo.toml")
+    config = cfgmod.load(RUNS / "nauvis_legendary_replaceable_24990kw.toml")
     board = video_bench.build(config, distributor="medium_pole",
                               panel_window=8, distributor_range=(10, 10))
     winner = board.best(network_tiles=0)
@@ -188,6 +188,6 @@ def test_the_legendary_sweep_finds_the_25000_kw_ceiling():
 
 def test_legendary_ratio_differs_from_normal():
     """Quality moves the optimum, not just the score: 0.847 -> 0.353."""
-    legendary = cfgmod.load(RUNS / "legendary_50.toml")
+    legendary = cfgmod.load(RUNS / "nauvis_legendary_permanent_24885kw.toml")
     assert float(legendary.power.accumulator_ratio) == pytest.approx(0.3528)
     assert legendary.power.accumulator_ratio < Fraction(2646, 3125)

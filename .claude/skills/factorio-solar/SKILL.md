@@ -37,12 +37,12 @@ for any quality mix, driven entirely by TOML.
 ## Commands
 
 ```bash
-uv run factorio-solar config config/runs/legendary_50.toml    # validate + show derived model
-uv run factorio-solar solve  config/runs/legendary_50.toml --blueprint -v
-uv run factorio-solar solve  config/runs/legendary_50.toml \
+uv run factorio-solar config config/runs/nauvis_legendary_permanent_24885kw.toml    # validate + show derived model
+uv run factorio-solar solve  config/runs/nauvis_legendary_permanent_24885kw.toml --blueprint -v
+uv run factorio-solar solve  config/runs/nauvis_legendary_permanent_24885kw.toml \
     --seconds 300 --workers 32 -v --log-file results/run.log --output results/run.json
 # blueprint from an already-saved solution, no re-solve
-uv run factorio-solar blueprint config/runs/legendary_50.toml results/run.json \
+uv run factorio-solar blueprint config/runs/nauvis_legendary_permanent_24885kw.toml results/run.json \
     --output results/run.txt
 uv run factorio-solar sweep --dry-run -v          # validate every planet x preset
 uv run pytest -q
@@ -206,13 +206,13 @@ this and feeds the objective.
 
 | run | kW | kW/tile | status | solve time |
 | --- | --- | --- | --- | --- |
-| `normal_50` (original problem) | 8 316 | 3.3264 | published reference | — |
-| **`legendary_50_temp_robo`** | **24 990** | **9.9960** | **best verified, in game** | — |
-| `legendary_50_25000` | 25 000 | 10.0000 | needs a neighbour below | ~5 h |
-| `legendary_50` (permanent roboport) | 24 885 | 9.9540 | proven optimal, verified in game | 208 s |
-| `legendary_18` (reference) | 3 150 | 9.7222 | proven optimal | 0.7 s |
-| `legendary_36` (reference) | 12 915 | 9.9653 | proven optimal | 10.7 s |
-| `legendary_54` (reference) | 29 190 | 10.0103 | proven optimal | 349 s |
+| `nauvis_normal_permanent_8316kw` (original problem) | 8 316 | 3.3264 | published reference | — |
+| **`nauvis_legendary_replaceable_24990kw`** | **24 990** | **9.9960** | **best verified, in game** | — |
+| `nauvis_legendary_replaceable_25000kw` | 25 000 | 10.0000 | needs a neighbour below | ~5 h |
+| `nauvis_legendary_permanent_24885kw` (permanent roboport) | 24 885 | 9.9540 | proven optimal, verified in game | 208 s |
+| `nauvis_18x18_legendary_none_3150kw` (reference) | 3 150 | 9.7222 | proven optimal | 0.7 s |
+| `nauvis_36x36_legendary_none_12915kw` (reference) | 12 915 | 9.9653 | proven optimal | 10.7 s |
+| `nauvis_54x54_legendary_none_29190kw` (reference) | 29 190 | 10.0103 | proven optimal | 349 s |
 
 The ceiling on the 50x50 is **25 000 kW (10.0000 kW/tile)** with the roboport
 credited as 4 accumulators. A 239-panel layout reaches it, but two of its

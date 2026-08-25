@@ -26,7 +26,7 @@ PUBLISHED_RATIO = {
 
 
 def _load(planet, **qualities):
-    run = ROOT / "config" / "runs" / "legendary_50.toml"
+    run = ROOT / "config" / "runs" / "nauvis_legendary_permanent_24885kw.toml"
     overrides = {"run.planet": planet}
     for entity, quality in qualities.items():
         overrides[f"quality.{entity}"] = quality
@@ -88,7 +88,7 @@ def test_nauvis_is_never_flow_limited():
 
 
 def test_vulcanus_all_legendary_is_flow_limited():
-    config = _load("vulcanus")           # legendary_50.toml is all-legendary
+    config = _load("vulcanus")           # nauvis_legendary_permanent_24885kw.toml is all-legendary
     assert config.power.flow_is_binding
     # sustained 0.7 * 60 * 2.5 * 4 = 420 kW per panel, 750 kW per accumulator
     assert config.power.kw_per_panel == Fraction(420)

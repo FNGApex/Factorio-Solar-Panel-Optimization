@@ -37,7 +37,7 @@ foundation everything here is built on.
 
 - **External TOML configuration.** No game constants live in code. A run is a
   file: grid, planet, per-entity quality, roboport placement, network mode,
-  solver limits. See `config/runs/legendary_50.toml`.
+  solver limits. See `config/runs/nauvis_legendary_permanent_24885kw.toml`.
 - **Sourced and verified game data.** `config/game_data.toml` carries every
   number together with its source URL and the quoted text it came from. The
   loader **refuses** any value marked `verified = false` unless the run
@@ -80,16 +80,16 @@ in red any building left unpowered with the tile standing on its own.
 
 **24,885 kW — permanent roboport.** 237 solar panels, 84 accumulators, 10
 medium poles, 1 roboport. Blueprint:
-[`legendary_50_permanent_roboport.txt`](blueprints/legendary_50_permanent_roboport.txt)
+[`nauvis_legendary_permanent_24885kw.txt`](blueprints/nauvis_legendary_permanent_24885kw.txt)
 
-![24,885 kW tile, permanent roboport](docs/images/legendary_50_permanent_standalone.png)
+![24,885 kW tile, permanent roboport](docs/images/nauvis_legendary_permanent_24885kw_standalone.png)
 
 **24,990 kW — temporary roboport.** 238 solar panels, 80 accumulators, 10
 medium poles, 1 roboport removed after construction and replaced by four
 accumulators. Blueprint:
-[`legendary_50_temporary_roboport.txt`](blueprints/legendary_50_temporary_roboport.txt)
+[`nauvis_legendary_replaceable_24990kw.txt`](blueprints/nauvis_legendary_replaceable_24990kw.txt)
 
-![24,990 kW tile, temporary roboport](docs/images/legendary_50_temp_robo_standalone.png)
+![24,990 kW tile, temporary roboport](docs/images/nauvis_legendary_replaceable_24990kw_standalone.png)
 
 The original solved the same 50x50 problem at normal quality and produced 8316
 kW; this tile is that method carried into Space Age quality, where the different
@@ -108,14 +108,14 @@ reachable only at 239 panels and 80 accumulators, which leaves exactly 13 tiles
 for the electric network.
 
 A 239-panel layout exists and is committed as
-[`blueprints/legendary_50_25000_kw.txt`](blueprints/legendary_50_25000_kw.txt).
+[`blueprints/nauvis_legendary_replaceable_25000kw.txt`](blueprints/nauvis_legendary_replaceable_25000kw.txt).
 It reaches 25,000 kW and it builds, with one inconvenience: two entities sit
 below the tile box, a solar panel at (49, 41) and an accumulator at (49, 39),
 in the ground the next copy occupies. They light up as soon as a tile is placed
 underneath, so in a field only the bottom row of the whole field is affected —
 but a single tile standing alone runs two buildings short.
 
-![25,000 kW tile, two entities below the box](docs/images/legendary_50_25000_standalone.png)
+![25,000 kW tile, two entities below the box](docs/images/nauvis_legendary_replaceable_25000kw_standalone.png)
 
 The cause was in the model, not the layout. Footprints were computed on the
 torus, so a 3x3 panel anchored on the last row wrapped to rows 0 and 1, where a
@@ -138,18 +138,18 @@ Then:
 
 ```bash
 # validate a run config and print the model it describes
-uv run factorio-solar config config/runs/legendary_50.toml
+uv run factorio-solar config config/runs/nauvis_legendary_permanent_24885kw.toml
 
 # solve it
-uv run factorio-solar solve config/runs/legendary_50.toml \
-    --workers 30 --seconds 1800 --output results/legendary_50.json
+uv run factorio-solar solve config/runs/nauvis_legendary_permanent_24885kw.toml \
+    --workers 30 --seconds 1800 --output results/nauvis_legendary_permanent_24885kw.json
 
 # emit a Factorio 2.0 blueprint string (quality tags included)
-uv run factorio-solar blueprint config/runs/legendary_50.toml results/legendary_50.json
+uv run factorio-solar blueprint config/runs/nauvis_legendary_permanent_24885kw.toml results/nauvis_legendary_permanent_24885kw.json
 
 # render it
-uv run factorio-solar plot config/runs/legendary_50.toml results/legendary_50.json \
-    --out results/legendary_50.png
+uv run factorio-solar plot config/runs/nauvis_legendary_permanent_24885kw.toml results/nauvis_legendary_permanent_24885kw.json \
+    --out results/nauvis_legendary_permanent_24885kw.png
 
 # solve every planet x quality preset
 uv run factorio-solar sweep --out results/sweep
@@ -162,7 +162,7 @@ The suite is the record of what is verified, so its state is logged rather than
 assumed. Last full green run: **2026-08-25**, `131 passed`, on the
 `stage-a-design-chart` branch after the hop-indexed connectivity change and the
 `network.max_depth` wiring. Every run config in `config/runs/` is now covered by
-a test that actually builds its network - a gap that let `normal_50.toml` ship
+a test that actually builds its network - a gap that let `nauvis_normal_permanent_8316kw.toml` ship
 an unbuildable one.
 
 Useful flags: `--set SECTION.KEY=VALUE` overrides any run setting from the

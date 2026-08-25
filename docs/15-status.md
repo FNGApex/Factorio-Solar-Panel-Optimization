@@ -7,28 +7,28 @@ Where the work stands, what is proven, what is open, and what to run next.
 | run | grid | quality | power | kW/tile | status |
 | --- | --- | --- | --- | --- | --- |
 | original project | 50x50 | normal | 8 316 kW | 3.3264 | published reference |
-| `normal_50` | 50x50 | normal | 8 316 kW | 3.3264 | reproduces the original model exactly (tested), and **proven optimal** over the original tile's own network — 337.6 s, 24 workers, 2026-08-25 |
-| `legendary_50` | 50x50 | legendary | 24 885 kW | 9.9540 | verified in game |
-| **`legendary_50_temp_robo`** | **50x50** | **legendary** | **24 990 kW** | **9.9960** | **best verified, in game** |
-| `legendary_50_25000` | 50x50 | legendary | 25 000 kW | 10.0000 | needs a neighbour below, see 15.9 |
-| `legendary_50_mixed` | 50x50 | legendary | — | — | INFEASIBLE at 239 panels for its hand-placed network only, see 15.5 |
-| `legendary_100_temp_robo` | 100x100 | legendary | 96 600 kW | 9.6600 | abandoned, see 15.3 |
+| `nauvis_normal_permanent_8316kw` | 50x50 | normal | 8 316 kW | 3.3264 | reproduces the original model exactly (tested), and **proven optimal** over the original tile's own network — 337.6 s, 24 workers, 2026-08-25 |
+| `nauvis_legendary_permanent_24885kw` | 50x50 | legendary | 24 885 kW | 9.9540 | verified in game |
+| **`nauvis_legendary_replaceable_24990kw`** | **50x50** | **legendary** | **24 990 kW** | **9.9960** | **best verified, in game** |
+| `nauvis_legendary_replaceable_25000kw` | 50x50 | legendary | 25 000 kW | 10.0000 | needs a neighbour below, see 15.9 |
+| `nauvis_legendary_replaceable_target25000kw_mixed` | 50x50 | legendary | — | — | INFEASIBLE at 239 panels for its hand-placed network only, see 15.5 |
+| `nauvis_100x100_legendary_replaceable_96600kw` | 100x100 | legendary | 96 600 kW | 9.6600 | abandoned, see 15.3 |
 
-**The tile to build is `legendary_50_temp_robo`**: 238 legendary solar panels,
+**The tile to build is `nauvis_legendary_replaceable_24990kw`**: 238 legendary solar panels,
 80 legendary accumulators, 10 legendary medium poles, one central legendary
 roboport credited as four accumulators. 24 990 kW, 9.9960 kW/tile, and
 **verified in game**.
 
-`legendary_50_25000` reaches the ceiling of 15.2 and builds, with one
+`nauvis_legendary_replaceable_25000kw` reaches the ceiling of 15.2 and builds, with one
 inconvenience: a panel at (49, 41) and an accumulator at (49, 39) sit below the
 tile box and stay dark until a tile is placed underneath them. Tiled in two
 dimensions that costs nothing but the bottom row of the field; alone it runs
 two buildings short. See 15.9.
 
-Artefacts: `results/legendary_50_temp_robo.json`,
-`blueprints/legendary_50_temporary_roboport.txt`, rendered in
-`docs/images/legendary_50_temp_robo.png` with its standalone coverage in
-`docs/images/legendary_50_temp_robo_standalone.png`.
+Artefacts: `results/nauvis_legendary_replaceable_24990kw.json`,
+`blueprints/nauvis_legendary_replaceable_24990kw.txt`, rendered in
+`docs/images/nauvis_legendary_replaceable_24990kw.png` with its standalone coverage in
+`docs/images/nauvis_legendary_replaceable_24990kw_standalone.png`.
 
 Both shipped tiles have been **verified in game** — they tile, and every
 building is powered without a neighbour present.
@@ -83,11 +83,11 @@ building is powered without a neighbour present.
    even. `solve --colour-cuts` adds the balance equations as redundant
    constraints.
 3. **The 100x100.** Arithmetic ceiling 100 380 kW versus 99 960 for four
-   `legendary_50_temp_robo` tiles, so the upside is **+0.42%**. The run reached
+   `nauvis_legendary_replaceable_24990kw` tiles, so the upside is **+0.42%**. The run reached
    96 600 kW in 536 s and was stopped — still 3.5% short, bound stuck at
    102 052. An earlier attempt at the uncredited target (p=950) was proven
    **INFEASIBLE** in 23 s. Config is ready at
-   `config/runs/legendary_100_temp_robo.toml`.
+   `config/runs/nauvis_100x100_legendary_replaceable_96600kw.toml`.
 4. **The planet sweep has never been run.** All data is confirmed and the
    pipeline dry-runs clean for all six jobs (Nauvis / Vulcanus / Gleba x
    rare / all-legendary). Fulgora and Aquilo are excluded by request.
@@ -151,7 +151,7 @@ Recorded so they are not retried blindly.
   shape yields an **exact cover of all 2 500 tiles**: 183 panels, 206
   accumulators, 1 substation, 9 poles, 19 215 kW. Exact covers with a
   substation do exist; the earlier INFEASIBLE was a property of the hand-picked
-  network. Config kept as `legendary_50_mixed.toml`.
+  network. Config kept as `nauvis_legendary_replaceable_target25000kw_mixed.toml`.
 * **Optimising when a bound is already known.** Every time the arithmetic
   ceiling was computable, asking CP-SAT to *also* find it was slower and less
   informative than fixing the counts and asking "does this pack?".
@@ -209,7 +209,7 @@ incumbent in 28 800 s.
 
 ```bash
 # 1. The packing, network and power rule relaxed away. OPTIMAL in ~350 s.
-uv run factorio-solar solve config/runs/legendary_50_temp_robo.toml \
+uv run factorio-solar solve config/runs/nauvis_legendary_replaceable_24990kw.toml \
     --relax-network --fix-panels 239 --fix-accumulators 80 \
     --seconds 900 --workers 32 -v --output results/relax_239.json
 
@@ -224,10 +224,10 @@ geometry got, which the hard-constraint formulation could never report.
 Then rebuild the artefacts:
 
 ```bash
-uv run factorio-solar blueprint config/runs/legendary_50_temp_robo.toml \
-    results/legendary_50_25000.json --output blueprints/legendary_50_25000_kw.txt
-uv run factorio-solar plot config/runs/legendary_50_temp_robo.toml \
-    results/legendary_50_25000.json --out docs/images/legendary_50_25000.png --supply
+uv run factorio-solar blueprint config/runs/nauvis_legendary_replaceable_24990kw.toml \
+    results/nauvis_legendary_replaceable_25000kw.json --output blueprints/nauvis_legendary_replaceable_25000kw.txt
+uv run factorio-solar plot config/runs/nauvis_legendary_replaceable_24990kw.toml \
+    results/nauvis_legendary_replaceable_25000kw.json --out docs/images/nauvis_legendary_replaceable_25000kw.png --supply
 ```
 
 Set `--workers` to the core count of the machine running it.
@@ -235,9 +235,9 @@ Set `--workers` to the core count of the machine running it.
 ## 15.8 What is left
 
 * **Place the 25 000 kW blueprint in game.** It is verified against the decoded
-  artefact but has not been built. The `legendary_50` tile was verified in
+  artefact but has not been built. The `nauvis_legendary_permanent_24885kw` tile was verified in
   game; this one has not been.
-* **The swappable-roboport variant** (`config/runs/legendary_50_swap_robo.toml`)
+* **The swappable-roboport variant** (`config/runs/nauvis_legendary_none_target25000kw.toml`)
   reached 318 of 323 buildings powered and was not finished. It needs only 9
   poles because nothing blocks the centre, and its witness packing carries nine
   4x4 accumulator blocks that could host the roboport. It cannot beat 25 000 kW
@@ -276,8 +276,8 @@ Forcing the strict rule on them drops the 18x18 from 3 150 kW to 945 kW.
 would be dark and draws the tile with those entities in red:
 
 ```bash
-uv run python tools/standalone_check.py config/runs/legendary_50_temp_robo.toml \
-    results/legendary_50_25000.json docs/images/legendary_50_25000_standalone.png
+uv run python tools/standalone_check.py config/runs/nauvis_legendary_replaceable_24990kw.toml \
+    results/nauvis_legendary_replaceable_25000kw.json docs/images/nauvis_legendary_replaceable_25000kw_standalone.png
 ```
 
 It reads the solution file only, so it cannot inherit a mistake from the model

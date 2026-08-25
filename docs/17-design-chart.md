@@ -194,12 +194,12 @@ uv run python -c "
 import sys; sys.path.insert(0,'src')
 from factorio_solar import config as c
 from factorio_solar.chart import chart, render, substation_window
-cfg = c.load('config/runs/normal_50.toml')
+cfg = c.load('config/runs/nauvis_normal_permanent_8316kw.toml')
 print(render(chart(cfg, range(196,201), substation_window(cfg))))"
 
 # Stage A for one chart cell
-uv run python tools/stage_a.py config/runs/normal_50_stage_a.toml \
-    --out results/stage_a_normal_50.json
+uv run python tools/stage_a.py config/runs/nauvis_normal_permanent_target8316kw_stage-a.toml \
+    --out results/nauvis_normal_permanent_target8316kw_stage-a.json
 
 # Stage B on whatever Stage A produced
 uv run python tools/legacy_target_bench.py --stage b \
@@ -225,5 +225,5 @@ Run either through the Stage A auditor to confirm the rules are calibrated:
 
 ```bash
 uv run python tools/verify_legacy_tile.py \
-    legacy/blueprints/normal_50_permanent_roboport_8316.txt
+    legacy/blueprints/nauvis_normal_permanent_8316kw.txt
 ```

@@ -15,15 +15,15 @@ read from a run config instead, so the same test runs at any quality, on any
 planet, with a permanent or a credited temporary roboport -- which is what
 makes it a benchmark for the CP-SAT solver rather than a museum piece.
 
-    # the video's own grid, reproduced from config/runs/normal_50.toml
-    uv run python tools/video_bench.py config/runs/normal_50.toml
+    # the video's own grid, reproduced from config/runs/nauvis_normal_permanent_8316kw.toml
+    uv run python tools/video_bench.py config/runs/nauvis_normal_permanent_8316kw.toml
 
     # the same test at legendary, then score what the solver actually found
-    uv run python tools/video_bench.py config/runs/legendary_50_temp_robo.toml \
-        --against results/archive/legendary_50_temp_robo.json
+    uv run python tools/video_bench.py config/runs/nauvis_legendary_replaceable_24990kw.toml \
+        --against results/archive/nauvis_legendary_replaceable_24990kw.json
 
     # draw it the way the video did
-    uv run python tools/video_bench.py config/runs/normal_50.toml --plot out.png
+    uv run python tools/video_bench.py config/runs/nauvis_normal_permanent_8316kw.toml --plot out.png
 """
 
 from __future__ import annotations

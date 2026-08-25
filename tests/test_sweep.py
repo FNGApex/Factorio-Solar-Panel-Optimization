@@ -181,7 +181,7 @@ def test_report_renders_all_rows(tmp_path):
 # 43-49 of a single placed tile unpowered until a neighbour is built. Observed
 # in game as unpowered panels along the right and bottom edges.
 
-CANON = ROOT / "config" / "runs" / "legendary_50.toml"
+CANON = ROOT / "config" / "runs" / "nauvis_legendary_permanent_24885kw.toml"
 
 
 def test_canonical_tile_is_powered_without_a_neighbour():

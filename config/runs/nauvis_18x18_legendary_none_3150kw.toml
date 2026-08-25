@@ -10,7 +10,7 @@
 extends = "../game_data.toml"
 
 [run]
-name = "legendary_18"
+name = "nauvis_18x18_legendary_none_3150kw"
 allow_unverified = false
 
 [grid]

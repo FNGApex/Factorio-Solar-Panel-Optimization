@@ -1,4 +1,5 @@
-# Temporary-roboport variant of the canonical 50x50 problem.
+# Mixed-network variant of the canonical 50x50 problem: one substation in
+# place of one medium pole, with the temporary roboport credited as storage.
 #
 # A roboport's logistic (orange) area is exactly 50x50 tiles, and two roboports
 # join the same logistic network when their areas touch. A 50x50 tile with one
@@ -12,7 +13,7 @@
 extends = "../game_data.toml"
 
 [run]
-name = "legendary_50_temp_robo"
+name = "nauvis_legendary_replaceable_target25000kw_mixed"
 allow_unverified = false
 
 [constraints]
@@ -49,18 +50,17 @@ accumulator_substitution = 4.0
 positions = [[23, 23]]
 
 [network]
-# Solved as a minimum set cover, not assumed as a lattice.
+# One substation replacing one pole. The 2x2 substation is an obstacle ALIGNED
+# with the accumulator footprint, where a 1x1 pole fragments the grid against
+# 3x3 and 2x2 pieces - the hypothesis is that this packs better.
 #
-# Two rules a regular lattice cannot satisfy at once here:
-#   * every tile must be powered WITHOUT the toroidal wrap, or a standalone
-#     tile has dark edges until a neighbour is placed;
-#   * no pole may sit inside the roboport.
-# On a 50-tile axis a 3-pole grid is forced onto row/column 24 or 25, which is
-# inside a roboport spanning 23..26 - so the lattice always collides. The
-# minimum cover that avoids it needs 10 poles, one more than the lattice, and
-# costs nothing in power because the panel count still binds.
-mode = "cover"
-entity = "medium_pole"
+# 13 network tiles instead of 10 spends the 3 spare tiles exactly, making
+# 239 panels + 80 accumulators an EXACT cover of all 2500 tiles. The pole
+# colours are (1,2,2,4), so m0-m3 = -3 and m1-m2 = 0: both divisible by 3,
+# which an exact cover requires.
+mode = "explicit"
+substations = [[35, 35]]
+medium_poles = [[3, 25], [6, 41], [8, 8], [13, 42], [20, 25], [25, 0], [25, 17], [41, 1], [41, 13]]
 
 [solver]
 backend = "cpsat"
