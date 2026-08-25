@@ -1,0 +1,86 @@
+# Stage A for a cell ABOVE what docs/15-status.md calls the hard ceiling.
+#
+#   239 panels, 0 substations -> 81 accumulators + 4 credited, 9 spare
+#   9*239 + 4*81 + 9 + 16 = 2500  ->  25095.0 kW
+#
+# That is 105 kW above the best tile this project has verified in game (24990)
+# and 95 kW above the 25000 kW that 15.2 calls a hard ceiling.
+#
+# The ceiling argument runs: exceeding 25000 needs p>=239, which leaves at most
+# 9 network tiles; a 9-tile network must be 9 pure poles, because substations
+# are worse per tile at legendary; and no 9-pole cover avoids the roboport.
+#
+# The last step is where it turns. "No 9-pole cover" was proven by exhaustive
+# set cover against FULL COVERAGE - every tile powered. This project has since
+# established that full coverage is not the rule the packing needs: the
+# placement-reach rule is, and the published 8316 kW tile leaves 514 tiles dark.
+# A legendary pole reaches a 21x21 placement window, so nine of them reach
+# 9*441 = 3969 tile-slots against 2500 needed, and both counting bounds in
+# chart.py pass (9 tiles against a floor of 6; span 189 against a floor of 100).
+#
+# So whether this cell is reachable is OPEN, not closed, and it is worth a run.
+#
+# A roboport's logistic (orange) area is exactly 50x50 tiles, and two roboports
+# join the same logistic network when their areas touch. A 50x50 tile with one
+# central roboport is therefore the only geometry whose copies link up and
+# stack indefinitely in every direction - which is what makes the blueprint
+# usable as an infinitely tileable, self-constructing power block.
+#
+# constraints.roboport_logistics makes this a validated constraint rather than
+# a convention: the loader rejects any grid that is not a whole number of
+# 50x50 cells, and any roboport not centred in its cell.
+extends = "../game_data.toml"
+
+[run]
+name = "nauvis_legendary_replaceable_target25095kw_stage-a"
+allow_unverified = false
+
+[constraints]
+# standalone_power: judge a building's power at the tile it actually occupies,
+# not at the tile it wraps to. A 3x3 panel anchored on the last row is drawn
+# below the box, in the ground the neighbour will use; on the torus it wraps to
+# row 0 and a pole at the top of the tile appears to light it. That is true of
+# the infinite tiling and false of a single pasted blueprint, which is exactly
+# the "works only once a neighbour is placed" failure.
+standalone_power = true
+roboport_logistics = true
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "legendary"
+accumulator = "legendary"
+substation  = "legendary"
+medium_pole = "legendary"
+roboport    = "legendary"
+
+[roboports]
+# a 4x4 roboport anchored at (23,23) spans 23..26, centred on tile 25
+#
+# The roboport is only needed while the farm builds itself. Once built it
+# can be removed and its 16 tiles refilled with exactly 4 accumulators
+# (4 x 2x2 = 16), so it is credited as 4 accumulators of storage. This is
+# a modelling choice about how the blueprint is used, not a game constant,
+# which is why it lives in the run config rather than game_data.toml.
+accumulator_substitution = 4.0
+positions = [[23, 23]]
+
+[network]
+mode = "reach"
+panels = 239
+substations = 0
+corners = false
+max_depth = 0
+colour_cuts = true
+seconds = 600.0
+workers = 12
+max_rounds = 400
+
+[solver]
+backend = "cpsat"
+workers = 30
+time_limit_s = 1800.0
+log = false

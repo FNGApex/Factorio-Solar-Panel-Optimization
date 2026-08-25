@@ -522,14 +522,25 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
         # A cell can spend its whole network budget on substations - the
         # 200-panel, 6-substation cell has no poles at all - so the split has
         # to cope with an empty pole set rather than assume one exists.
-        move_pole = torch.rand(batch, device=geometry.device,
-                               generator=generator) < (
-            poles_count / (poles_count + subs_count)) if poles_count else \
-            torch.zeros(batch, dtype=torch.bool, device=geometry.device)
+        if not poles_count:
+            move_pole = torch.zeros(batch, dtype=torch.bool,
+                                    device=geometry.device)
+        elif not subs_count:
+            move_pole = torch.ones(batch, dtype=torch.bool,
+                                   device=geometry.device)
+        else:
+            move_pole = torch.rand(batch, device=geometry.device,
+                                   generator=generator) < (
+                poles_count / (poles_count + subs_count))
 
         new_subs, new_poles = subs.clone(), poles.clone()
-        sub_slot = torch.randint(subs_count, (batch,), device=geometry.device,
-                                 generator=generator)
+        # A legendary cell can afford no substations at all - poles buy more
+        # reach per tile there - so the substation side needs the same guard
+        # the pole side has.
+        sub_slot = (torch.randint(subs_count, (batch,), device=geometry.device,
+                                  generator=generator) if subs_count
+                    else torch.zeros(batch, dtype=torch.long,
+                                     device=geometry.device))
         pole_slot = (torch.randint(poles_count, (batch,),
                                    device=geometry.device,
                                    generator=generator) if poles_count
@@ -547,19 +558,21 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
         offsets = torch.randint(-span, span + 1, (batch, 2, 2),
                                 device=geometry.device, generator=generator)
 
-        sub_far = geometry.legal_sub[torch.randint(
-            len(geometry.legal_sub), (batch,), device=geometry.device,
-            generator=generator)]
-        sub_far = torch.stack([sub_far // geometry.cols,
-                               sub_far % geometry.cols], dim=-1)
-        sub_near = subs[rows, sub_slot] + offsets[:, 0]
-        sub_near[:, 0] %= geometry.rows
-        sub_near[:, 1] %= geometry.cols
-        sub_move = torch.where(local[:, None], sub_near, sub_far)
-        # a jitter can land on a fixed building; keep the old position then
-        sub_flat = sub_move[:, 0] * geometry.cols + sub_move[:, 1]
-        sub_ok = geometry.legal_sub_mask[sub_flat]
-        sub_move = torch.where(sub_ok[:, None], sub_move, subs[rows, sub_slot])
+        if subs_count:
+            sub_far = geometry.legal_sub[torch.randint(
+                len(geometry.legal_sub), (batch,), device=geometry.device,
+                generator=generator)]
+            sub_far = torch.stack([sub_far // geometry.cols,
+                                   sub_far % geometry.cols], dim=-1)
+            sub_near = subs[rows, sub_slot] + offsets[:, 0]
+            sub_near[:, 0] %= geometry.rows
+            sub_near[:, 1] %= geometry.cols
+            sub_move = torch.where(local[:, None], sub_near, sub_far)
+            # a jitter can land on a fixed building; keep the old position then
+            sub_flat = sub_move[:, 0] * geometry.cols + sub_move[:, 1]
+            sub_ok = geometry.legal_sub_mask[sub_flat]
+            sub_move = torch.where(sub_ok[:, None], sub_move,
+                                   subs[rows, sub_slot])
 
         if poles_count:
             pole_far = draw_pole(geometry, slots, rows, pole_slot, generator)
@@ -577,7 +590,8 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
                                     poles[rows, pole_slot])
             new_poles[rows, pole_slot] = pole_move
 
-        new_subs[rows, sub_slot] = sub_move
+        if subs_count:
+            new_subs[rows, sub_slot] = sub_move
         new_subs = torch.where(move_pole[:, None, None], subs, new_subs)
         new_poles = torch.where(move_pole[:, None, None], new_poles, poles)
 
@@ -614,7 +628,7 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
                     poles[hits, kick[:, column]] = torch.stack(
                         [fresh // geometry.cols, fresh % geometry.cols],
                         dim=-1)
-            else:
+            elif subs_count:
                 # nothing to kick but the substations
                 kick = torch.randint(subs_count, (len(hits),),
                                      device=geometry.device,
