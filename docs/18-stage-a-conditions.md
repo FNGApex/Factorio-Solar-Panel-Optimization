@@ -339,7 +339,23 @@ no reason to expect otherwise from a set that contains one cluster.
 
 ---
 
-## 18.8 What is still missing
+## 18.8 What was still missing — answered in doc 19
+
+Nothing here explained why a network satisfying all of §18.1–18.4 fails. Of the
+first 20 refusals, 12 were presolve `INFEASIBLE` with no uncoverable tile.
+
+[19-packability-hypotheses.md](19-packability-hypotheses.md) answers it: the
+missing condition is **§18.4 run to a fixpoint**. A tile with one legal covering
+forces it; the forced placement removes options from its neighbours; and after a
+cascade of such steps some tile is left with none. CP-SAT's presolve does this
+already, which is why it refuses networks without searching.
+
+Measured independently of that investigation: on 87 networks Stage B proved
+unpackable, presolve alone refuses **87**, mean 27 ms — and all three networks
+known to pack survive it. `backends/cpsat.presolve_refutes` exposes it as a
+filter.
+
+## 18.9 What is still missing
 
 Nothing here explains why a network that satisfies all of §18.1–18.4 fails. Of
 the first 20 refusals, 12 were presolve `INFEASIBLE` with no uncoverable tile —

@@ -179,7 +179,7 @@ Each subcommand's `--help` lists the rest.
 | `config/game_data.toml` | Every game constant, with its source and quote |
 | `config/runs/` | One TOML per run |
 | `tests/` | The pytest suite |
-| `docs/` | Reference documentation, 01–18, plus `docs/sessions/` for point-in-time session records |
+| `docs/` | Reference documentation, 01–19, plus `docs/sessions/` for point-in-time session records |
 | `tools/` | Analysis scripts (trade-off charts) |
 | `blueprints/` | Ready-to-paste Factorio blueprint strings |
 | `results/` | Solver output — local, gitignored |

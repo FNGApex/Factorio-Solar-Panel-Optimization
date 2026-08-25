@@ -30,6 +30,7 @@ the tradeoff charts and the current results.
 | [15-status.md](15-status.md) | Results, what is proven, what is open |
 | [16-original-methodology.md](16-original-methodology.md) | The author's own method, summarised from the video transcript |
 | [17-design-chart.md](17-design-chart.md) | The design chart encoded: chart cells, the parity theorem, the full cycle |
+| [19-packability-hypotheses.md](19-packability-hypotheses.md) | The missing condition found: cover propagation, why static hypotheses kept dying, and what is still open |
 | [18-stage-a-conditions.md](18-stage-a-conditions.md) | What a Stage A network must satisfy: the colour cut, the periodic certificate, uncoverable tiles, and how much of the gap they close |
 
 ## Summary

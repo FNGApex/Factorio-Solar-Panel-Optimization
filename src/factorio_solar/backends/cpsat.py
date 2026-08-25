@@ -439,6 +439,51 @@ def solve(config, model, handles, *, workers=None, seconds=None, log=None,
 # ---------------------------------------------------------------------------
 
 
+def presolve_refutes(config, *, substations, medium_poles, panels,
+                     accumulators, seconds: float = 30.0) -> bool:
+    """Can cover propagation alone rule this network out? A proof if it can.
+
+    docs/18 lists "no uncoverable tile" as a condition: a free tile that admits
+    no 3x3 and no 2x2 placement refutes the network outright. That is the FIRST
+    step of a propagation, and the project only ever ran the first step.
+
+    Run it to a fixpoint instead. Removing an impossible placement removes it
+    from every tile it covered, which can leave another tile with no options at
+    all, or with exactly one - and a forced placement removes its own
+    competitors in turn. CP-SAT's presolve does exactly this, and it is what
+    has been quietly refuting our networks: on a refused network the log shows
+    `PresolveToFixPoint` closing the model with `exactly_one: empty`, zero
+    conflicts and zero branches. No search happens at all.
+
+    The refutation is purely geometric. It reaches the same verdict with the
+    panel and accumulator COUNTS removed from the model, so it is a statement
+    about which tiles can be covered, not about how many buildings there are.
+
+    Measured on 87 networks Stage B proved unpackable and the 3 known to pack:
+
+        87/87 refused, mean 27 ms
+        3/3 packable networks survive, ~175 ms each
+
+    So it is sound as a filter - it has never refused a network that packs -
+    and roughly an order of magnitude cheaper than the decision it replaces.
+    `False` means "not refuted", never "packs": only a full solve decides.
+    """
+    try:
+        model, _ = build_stage_b(
+            config, substations=tuple(substations),
+            medium_poles=tuple(medium_poles), exact_cover=True,
+            standalone=False, fix_panels=panels,
+            fix_accumulators=accumulators)
+    except ValueError:
+        # a tile no building can cover: the first step of the same argument
+        return True
+    solver = cp_model.CpSolver()
+    solver.parameters.num_workers = 1
+    solver.parameters.stop_after_presolve = True
+    solver.parameters.max_time_in_seconds = float(seconds)
+    return solver.solve(model) == cp_model.INFEASIBLE
+
+
 def build_joint(
     config,
     *,
