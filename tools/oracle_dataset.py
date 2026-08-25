@@ -292,6 +292,13 @@ def main(argv=None) -> int:
                              "much instead of teleporting")
     parser.add_argument("--seconds", type=float, default=20.0)
     parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--valid-only", action="store_true",
+                        help="resample until the network passes every cheap "
+                             "condition, so the solver's time goes on "
+                             "networks that are actually in the running")
+    parser.add_argument("--attempts", type=int, default=400,
+                        help="how many draws to allow per accepted sample "
+                             "under --valid-only")
     parser.add_argument("--rng", type=int, default=0)
     parser.add_argument("--mode", choices=("packs", "capacity"),
                         default="packs",
@@ -349,10 +356,21 @@ def main(argv=None) -> int:
     if args.seed:
         base = LEGACY[args.seed]
         jobs.append((base[0], base[1], args.seconds))     # the control
+        rejected = 0
         for _ in range(args.samples):
-            network = (nudge(config, base, args.span, rng) if args.span
-                       else perturb(config, base, args.moves, rng))
+            for _ in range(args.attempts if args.valid_only else 1):
+                network = (nudge(config, base, args.span, rng) if args.span
+                           else perturb(config, base, args.moves, rng))
+                if not args.valid_only:
+                    break
+                ok, _ = exact_conditions(config, network[0], network[1])
+                if ok:
+                    break
+                rejected += 1
             jobs.append((network[0], network[1], args.seconds))
+        if args.valid_only:
+            print(f"sampling    {rejected} draw(s) rejected by a cheap "
+                  f"condition to reach {args.samples} candidates")
 
     print(f"cell        {cell.describe()}")
     print(f"jobs        {len(jobs)}")
