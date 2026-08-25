@@ -56,9 +56,16 @@ LEGACY = {
 _STATE: dict = {}
 
 
-def _setup(config_path):
+def _label(job):
+    """Dispatch to the labelling function this run asked for."""
+    return (_capacity(job) if _STATE.get("mode") == "capacity"
+            else _judge(job))
+
+
+def _setup(config_path, mode="packs"):
     """One config and one cell per worker process, built once."""
     config = cfgmod.load(config_path)
+    _STATE["mode"] = mode
     settings = config.network
     _STATE["config"] = config
     _STATE["cell"] = chartmod.cell(config, int(settings["panels"]),
@@ -142,6 +149,56 @@ def _judge(job):
             "packs": packs, "proof": proof, "seconds": elapsed}
 
 
+def _capacity(job):
+    """How much power can this network host? A graded label, not a verdict.
+
+    Binary packability turned out to be far too scarce to learn from: growing
+    outwards from the one network known to pack found a frontier of three.
+    Almost every network is unpackable AT THE TARGET CELL, which makes "does it
+    pack" a label that is false essentially everywhere and carries almost no
+    gradient.
+
+    Capacity carries the gradient the classifier needs. Every network can host
+    SOME number of panels, and how many is exactly the quantity Stage A should
+    be steering towards. A network that reaches 8255 kW is a near miss worth
+    exploring around; one that reaches 6000 kW is not, and the binary label
+    calls both of them the same thing.
+
+    The solve is time-boxed, so a row carries both the best packing found and
+    the bound proved above it. `proven` says whether they met.
+    """
+    from factorio_solar.backends import cpsat
+
+    substations, poles, seconds = job
+    config = _STATE["config"]
+    ok, reason = exact_conditions(config, substations, poles)
+    if not ok:
+        return {"substations": substations, "medium_poles": poles,
+                "power_kw": 0.0, "bound_kw": 0.0, "proven": True,
+                "proof": f"refuted by the {reason} condition", "seconds": 0.0}
+
+    sub_roots = tuple(r * config.cols + c for r, c in substations)
+    pole_roots = tuple(r * config.cols + c for r, c in poles)
+    started = time.perf_counter()
+    try:
+        model, handles = cpsat.build_stage_b(
+            config, substations=sub_roots, medium_poles=pole_roots)
+    except ValueError:
+        return {"substations": substations, "medium_poles": poles,
+                "power_kw": 0.0, "bound_kw": 0.0, "proven": True,
+                "proof": "a tile no building can cover",
+                "seconds": time.perf_counter() - started}
+
+    solution = cpsat.solve(config, model, handles, workers=1, seconds=seconds)
+    return {"substations": substations, "medium_poles": poles,
+            "power_kw": float(solution.power_kw),
+            "bound_kw": float(solution.power_kw) if solution.proven_optimal
+            else None,
+            "proven": bool(solution.proven_optimal),
+            "proof": solution.status,
+            "seconds": time.perf_counter() - started}
+
+
 def perturb(config, network, moves, rng):
     """Move `moves` distributors of `network` to random legal positions."""
     substations, poles = [list(x) for x in network[0]], [list(x) for x in network[1]]
@@ -172,6 +229,54 @@ def nudge(config, network, span, rng):
     return ([tuple(x) for x in substations], [tuple(x) for x in poles])
 
 
+def grow(config, config_path, seeds, *, rounds, samples, span, moves, seconds,
+         workers, rng, handle, mode="packs"):
+    """Expand outwards from every network found to pack, round by round.
+
+    A walk from one seed measures a neighbourhood. This measures the SHAPE of
+    the packable set: each network the oracle accepts becomes a seed for the
+    next round, so the frontier follows the manifold instead of drifting off
+    it. It answers a question nothing else here does - whether packable
+    networks form a connected region worth searching, or isolated points that
+    only exhaustive proof can find.
+
+    Every label, positive or negative, is written as it is produced. The
+    negatives are worth as much as the positives to the CNN, and more of them
+    exist.
+    """
+    frontier = list(seeds)
+    known = {(tuple(a), tuple(b)) for a, b in frontier}
+    tally = {True: 0, False: 0, None: 0}
+    for index in range(rounds):
+        jobs = []
+        for _ in range(samples):
+            base = frontier[rng.randrange(len(frontier))]
+            network = (nudge(config, base, span, rng) if span
+                       else perturb(config, base, moves, rng))
+            key = (tuple(network[0]), tuple(network[1]))
+            if key in known:
+                continue
+            known.add(key)
+            jobs.append((network[0], network[1], seconds))
+        if not jobs:
+            print("  frontier exhausted: every neighbour already labelled")
+            break
+        fresh = 0
+        with ProcessPoolExecutor(max_workers=workers, initializer=_setup,
+                                 initargs=(config_path, mode)) as pool:
+            for row in pool.map(_label, jobs, chunksize=4):
+                tally[row.get("packs")] += 1
+                handle.write(json.dumps(row) + "\n")
+                if row.get("packs"):
+                    fresh += 1
+                    frontier.append(([tuple(x) for x in row["substations"]],
+                                     [tuple(x) for x in row["medium_poles"]]))
+        handle.flush()
+        print(f"  round {index + 1:>3}: +{fresh} packable, frontier "
+              f"{len(frontier)}, labelled {sum(tally.values())}", flush=True)
+    return tally
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("config", type=Path)
@@ -188,6 +293,15 @@ def main(argv=None) -> int:
     parser.add_argument("--seconds", type=float, default=20.0)
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--rng", type=int, default=0)
+    parser.add_argument("--mode", choices=("packs", "capacity"),
+                        default="packs",
+                        help="'packs' asks the exact yes/no at the target "
+                             "cell; 'capacity' asks how much power the "
+                             "network can host, which is the label that "
+                             "carries a gradient")
+    parser.add_argument("--grow", type=int, default=0, metavar="ROUNDS",
+                        help="expand outwards from every packable network "
+                             "found, this many rounds")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
 
@@ -196,6 +310,34 @@ def main(argv=None) -> int:
     cell = chartmod.cell(config, int(settings["panels"]),
                          int(settings["substations"]))
     rng = random.Random(args.rng)
+
+    if args.grow:
+        base = [LEGACY[args.seed or "legacy"]]
+        if args.networks:
+            data = json.loads(args.networks.read_text())
+            base += [([tuple(x) for x in net["substations"]],
+                      [tuple(x) for x in net["medium_poles"]])
+                     for net in data["networks"]]
+        print(f"cell        {cell.describe()}")
+        print(f"seeds       {len(base)}")
+        print(f"rounds      {args.grow} x {args.samples} samples\n", flush=True)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        started = time.perf_counter()
+        with args.out.open("w") as handle:
+            tally = grow(config, args.config, base, rounds=args.grow,
+                         samples=args.samples, span=args.span,
+                         moves=args.moves, seconds=args.seconds,
+                         workers=args.workers, rng=rng, handle=handle,
+                         mode=args.mode)
+        elapsed = time.perf_counter() - started
+        total = sum(tally.values())
+        print(f"\nlabelled    {total} network(s) in {elapsed:.1f}s "
+              f"({total / max(elapsed, 1e-9):.1f}/s)")
+        print(f"packs       {tally[True]}")
+        print(f"refuted     {tally[False]}")
+        print(f"undecided   {tally[None]}")
+        print(f"written     {args.out}")
+        return 0
 
     jobs = []
     if args.networks:
@@ -221,13 +363,13 @@ def main(argv=None) -> int:
     refuted = 0
     started = time.perf_counter()
     with ProcessPoolExecutor(max_workers=args.workers, initializer=_setup,
-                             initargs=(args.config,)) as pool, \
+                             initargs=(args.config, args.mode)) as pool, \
             args.out.open("w") as handle:
-        for index, row in enumerate(pool.map(_judge, jobs, chunksize=4), 1):
-            tally[row["packs"]] += 1
+        for index, row in enumerate(pool.map(_label, jobs, chunksize=4), 1):
+            tally[row.get("packs")] += 1
             refuted += row["proof"].startswith("refuted")
             handle.write(json.dumps(row) + "\n")
-            if row["packs"]:
+            if row.get("packs"):
                 print(f"  [{index}] PACKS  {row['substations']} "
                       f"{row['medium_poles']}", flush=True)
             elif index % 200 == 0:

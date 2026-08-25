@@ -159,6 +159,18 @@ class Geometry:
                                            dtype=torch.bool, device=device)
         self.legal_pole_mask[self.legal_pole] = True
 
+        # Legal pole positions split by colour class. The colour cut is a
+        # condition on HOW MANY poles sit on each class, so if every chain
+        # fixes its counts up front and only ever moves a pole within its own
+        # class, the cut is satisfied by construction and the search never
+        # spends a step on it. Two tiles apart on either axis is the same
+        # colour, which is why a jitter can still move freely.
+        pole_rows = self.legal_pole // self.cols
+        pole_cols = self.legal_pole % self.cols
+        colours = 2 * (pole_rows % 2) + (pole_cols % 2)
+        self.legal_pole_by_colour = [self.legal_pole[colours == k]
+                                     for k in range(4)]
+
     def _legal(self, config, spec, reserved):
         legal = []
         for root in range(self.rows * self.cols):
@@ -363,15 +375,72 @@ def _colour_defect(poles):
 
 # --- the search ------------------------------------------------------------
 
-def sample(geometry, batch, subs_count, poles_count, generator):
+def admissible_patterns(poles_count):
+    """Every way to split `poles_count` poles over the four colours that an
+    exact cover allows.
+
+    For the 10-pole cell this is 30 of the 286 splits - see
+    `network.admits_colour_completion` and docs/02-model.md 2.7. Drawing a
+    chain's pattern from this list is what turns the colour cut from a term in
+    the score into an invariant of the search.
+    """
+    patterns = []
+    for first in range(poles_count + 1):
+        for second in range(poles_count + 1 - first):
+            for third in range(poles_count + 1 - first - second):
+                pattern = (first, second, third,
+                           poles_count - first - second - third)
+                if netmod.admits_colour_completion(pattern):
+                    patterns.append(pattern)
+    return patterns
+
+
+def colour_slots(patterns, batch, device, generator):
+    """One colour per pole slot per chain, drawn from the admissible list."""
+    table = torch.tensor(patterns, device=device)
+    picked = table[torch.randint(len(patterns), (batch,), device=device,
+                                 generator=generator)]
+    return torch.repeat_interleave(
+        torch.arange(4, device=device).expand(batch, 4).flatten(),
+        picked.flatten()).view(batch, -1)
+
+def sample(geometry, batch, subs_count, poles_count, generator, slots=None):
+    """Draw a random network, with each pole on the colour its slot demands."""
     subs = geometry.legal_sub[torch.randint(
         len(geometry.legal_sub), (batch, subs_count), device=geometry.device,
         generator=generator)]
-    poles = geometry.legal_pole[torch.randint(
-        len(geometry.legal_pole), (batch, poles_count), device=geometry.device,
-        generator=generator)]
+    if slots is None:
+        poles = geometry.legal_pole[torch.randint(
+            len(geometry.legal_pole), (batch, poles_count),
+            device=geometry.device, generator=generator)]
+    else:
+        poles = torch.zeros(batch, poles_count, dtype=torch.long,
+                            device=geometry.device)
+        for colour in range(4):
+            bag = geometry.legal_pole_by_colour[colour]
+            hit = slots == colour
+            count = int(hit.sum())
+            if count:
+                poles[hit] = bag[torch.randint(len(bag), (count,),
+                                               device=geometry.device,
+                                               generator=generator)]
     return (torch.stack([subs // geometry.cols, subs % geometry.cols], dim=-1),
             torch.stack([poles // geometry.cols, poles % geometry.cols], dim=-1))
+
+
+def draw_pole(geometry, slots, rows, slot_index, generator):
+    """A fresh legal position for one pole per chain, on its own colour."""
+    wanted = slots[rows, slot_index]
+    picked = torch.zeros(len(rows), dtype=torch.long, device=geometry.device)
+    for colour in range(4):
+        bag = geometry.legal_pole_by_colour[colour]
+        hit = wanted == colour
+        count = int(hit.sum())
+        if count:
+            picked[hit] = bag[torch.randint(len(bag), (count,),
+                                            device=geometry.device,
+                                            generator=generator)]
+    return picked
 
 
 def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
@@ -384,7 +453,10 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
     """
     generator = torch.Generator(device=geometry.device)
     generator.manual_seed(seed)
-    subs, poles = sample(geometry, batch, subs_count, poles_count, generator)
+    patterns = admissible_patterns(poles_count)
+    slots = colour_slots(patterns, batch, geometry.device, generator)
+    subs, poles = sample(geometry, batch, subs_count, poles_count, generator,
+                         slots)
     score = violations(subs, poles, geometry)
     best = score.clone()
     solved = []
@@ -432,12 +504,12 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
         sub_ok = geometry.legal_sub_mask[sub_flat]
         sub_move = torch.where(sub_ok[:, None], sub_move, subs[rows, sub_slot])
 
-        pole_far = geometry.legal_pole[torch.randint(
-            len(geometry.legal_pole), (batch,), device=geometry.device,
-            generator=generator)]
+        pole_far = draw_pole(geometry, slots, rows, pole_slot, generator)
         pole_far = torch.stack([pole_far // geometry.cols,
                                 pole_far % geometry.cols], dim=-1)
-        pole_near = poles[rows, pole_slot] + offsets[:, 1]
+        # doubled offsets: two tiles on an axis is the same colour, so a
+        # jitter cannot break the pattern the chain committed to
+        pole_near = poles[rows, pole_slot] + 2 * offsets[:, 1]
         pole_near[:, 0] %= geometry.rows
         pole_near[:, 1] %= geometry.cols
         pole_move = torch.where(local[:, None], pole_near, pole_far)
@@ -469,11 +541,18 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
                 if key not in seen:
                     seen.add(key)
                     solved.append(key)
-            # restart the chains that succeeded so they explore elsewhere
-            fresh_subs, fresh_poles = sample(
-                geometry, len(hits), subs_count, poles_count, generator)
-            subs[hits] = fresh_subs
-            poles[hits] = fresh_poles
+            # Kick the chains that succeeded rather than restarting them.
+            # A full restart throws away the ~1500 steps it took to reach the
+            # feasible region and makes every network cost that again; moving
+            # two poles keeps the chain in the neighbourhood, where valid
+            # networks are dense, and still guarantees a different one.
+            kick = torch.randint(poles_count, (len(hits), 2),
+                                 device=geometry.device, generator=generator)
+            for column in range(2):
+                fresh = draw_pole(geometry, slots, hits, kick[:, column],
+                                  generator)
+                poles[hits, kick[:, column]] = torch.stack(
+                    [fresh // geometry.cols, fresh % geometry.cols], dim=-1)
             score[hits] = violations(subs[hits], poles[hits], geometry)
 
         if report and step % report == 0:
