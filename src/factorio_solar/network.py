@@ -261,6 +261,54 @@ def _components(adjacency):
     return groups
 
 
+def tile_colour(row: int, column: int) -> int:
+    """The checkerboard class of a tile, `2*(row%2) + (column%2)`.
+
+    Four classes of equal size on an even-sided torus. See
+    docs/02-model.md 2.7 - this colouring is what makes the packing's parity
+    structure visible.
+    """
+    return 2 * (row % 2) + (column % 2)
+
+
+def colour_pattern(config, poles) -> tuple[int, int, int, int]:
+    """How many medium poles sit on each colour, as `(m0, m1, m2, m3)`.
+
+    Only 1x1 poles and 3x3 panels can shift the colour balance: a 2x2
+    accumulator or substation covers one tile of each colour, and a 4x4
+    roboport four of each, so every other building is neutral.
+    """
+    counts = [0, 0, 0, 0]
+    for root in poles:
+        row, column = config.coordinate(int(root))
+        counts[tile_colour(row, column)] += 1
+    return tuple(counts)
+
+
+def admits_colour_completion(pattern) -> bool:
+    """Can panels finish an exact cover over this pole colour pattern?
+
+    With `a,b,c,d` panels per anchor colour and `X` the per-colour share left
+    to panels and poles, an exact cover forces
+
+        4a + 2b + 2c +  d + m0 = X
+        2a + 4b +  c + 2d + m1 = X
+        2a +  b + 4c + 2d + m2 = X
+         a + 2b + 2c + 4d + m3 = X
+
+    Subtracting the first row from the last gives 3(a-d) + m0 - m3 = 0, and
+    the middle pair gives 3(b-c) + m1 - m2 = 0. Both differences are therefore
+    multiples of 3, whatever the panel count - the derivation never mentions
+    it.
+
+    NECESSARY, NOT SUFFICIENT for packability: it constrains the colours only.
+    A network can satisfy it and still admit no exact cover, which is what
+    Stage B is for.
+    """
+    m0, m1, m2, m3 = pattern
+    return (m0 - m3) % 3 == 0 and (m1 - m2) % 3 == 0
+
+
 def compositions_for(config, budget: int):
     """``(substations, poles)`` splits that spend exactly ``budget`` tiles.
 
@@ -313,7 +361,8 @@ def iter_placement_covers(config, *, budget: int | None = None,
                           seconds: float = 300.0, workers: int = 8,
                           max_rounds: int = 60,
                           composition: tuple[int, int] | None = None,
-                          corners: bool = True, max_depth: int = 0):
+                          corners: bool = True, max_depth: int = 0,
+                          colour_cuts: bool = False):
     """Stage A under the rule the packing actually needs.
 
     Returns ``(substation_roots, medium_pole_roots)``.
@@ -401,6 +450,63 @@ def iter_placement_covers(config, *, budget: int | None = None,
         # tile spend is already decided by the cell, and minimising would just
         # drift off it.
         model.minimize(cost)
+
+    # -- the colour cut: a NECESSARY condition the reach rule misses --------
+    #
+    # Colour every tile c(r,k) = 2*(r%2) + (k%2), four classes of 625 on a
+    # 50x50 torus. An exact cover must consume each colour exactly 625 times.
+    # Accumulators, substations (2x2) and the roboport (4x4) take one of each
+    # colour per unit, so they are neutral; only the 1x1 poles and the 3x3
+    # panels can shift the balance. With `a,b,c,d` panels per anchor colour and
+    # `m0..m3` poles per colour (docs/02-model.md 2.7):
+    #
+    #     4a + 2b + 2c +  d + m0 = X        X = (9*N_solar + M) / 4
+    #     2a + 4b +  c + 2d + m1 = X
+    #     2a +  b + 4c + 2d + m2 = X
+    #      a + 2b + 2c + 4d + m3 = X
+    #
+    # Subtracting the first and last rows gives 3(a-d) + m0 - m3 = 0, and the
+    # middle pair gives 3(b-c) + m1 - m2 = 0. So
+    #
+    #     (m0 - m3) % 3 == 0   and   (m1 - m2) % 3 == 0
+    #
+    # is forced for ANY panel count - the derivation never touches N_solar.
+    # It is a property of the POLE POSITIONS alone, which is what makes it
+    # usable here: Stage A knows the poles and knows nothing about the panels.
+    #
+    # This is the first condition we have that separates the networks Stage B
+    # accepted from the one it refuted. Measured on the three networks we have
+    # proofs for:
+    #
+    #     legacy 8316 (proven optimal)   m = [4,1,4,1]   ADMITS
+    #     legacy 8358 (proven optimal)   m = [0,4,1,0]   ADMITS
+    #     stage A, capped at 8255.9 kW   m = [2,1,2,5]   REFUTED
+    #
+    # and it is selective: of the 286 ways to colour 10 poles, 30 survive
+    # (10.5%). Enumerating the full system over those 286 patterns - solving
+    # for (a,b,c,d) exactly and demanding nonnegative integers - accepts the
+    # same 30, so the two modulo constraints lose nothing against the complete
+    # test while costing two integer witnesses.
+    #
+    # NECESSARY, STILL NOT SUFFICIENT. A network can satisfy this and remain
+    # unpackable; only Stage B decides. It is also only valid where the
+    # packing must cover every tile, which is why it is off by default and
+    # switched on for a chart cell, where the tile spend is exact by
+    # construction.
+    if colour_cuts:
+        poles = chosen["medium_pole"]
+        buckets: list[list] = [[], [], [], []]
+        for root, var in poles.items():
+            row, column = torus.coordinate(root)
+            buckets[tile_colour(row, column)].append(var)
+        counts = [sum(bucket) if bucket else 0 for bucket in buckets]
+        span = len(poles)
+        witness_a = model.new_int_var(-span, span, "colour_witness_a")
+        witness_b = model.new_int_var(-span, span, "colour_witness_b")
+        model.add(counts[0] - counts[3] == 3 * witness_a)
+        model.add(counts[1] - counts[2] == 3 * witness_b)
+        LOG.info("stage A: colour cut on, %d pole candidate(s) in 4 classes",
+                 span)
 
     # -- connectivity, part 1: every distributor needs a wired neighbour ----
     #
@@ -834,6 +940,11 @@ def build(config) -> tuple[tuple[int, ...], tuple[int, ...]]:
                 composition=(target.substations, target.spare_tiles),
                 corners=bool(settings.get("corners", True)),
                 max_depth=max_depth,
+                # On by default here and nowhere else: a chart cell spends the
+                # tile budget exactly, so the packing it feeds is an exact
+                # cover and the colour cut is sound. A bare budget makes no
+                # such promise.
+                colour_cuts=bool(settings.get("colour_cuts", True)),
             )
             LOG.info("network: %d substations + %d medium poles for cell "
                      "%dp/%ds", len(substations), len(poles),
