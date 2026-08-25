@@ -92,6 +92,7 @@ def audit(config, substations, poles) -> dict:
         "roboports_powered": robo_lit,
         "components": len(groups),
         "distributors": len(picked),
+        "colour_pattern": list(netmod.colour_pattern(config, poles)),
     }
 
 
@@ -126,6 +127,15 @@ def report(config, result: dict) -> bool:
     line("budget", result["network_tiles"] <= LEGACY_8316["tiles"],
          f"{result['network_tiles']} tiles vs the legacy tile's "
          f"{LEGACY_8316['tiles']}")
+    # The colour cut is the one audit line that can refute a network outright
+    # rather than describe it: an exact cover over these pole colours is
+    # impossible, whatever the packer does. Necessary, not sufficient - see
+    # docs/02-model.md 2.7.
+    pattern = tuple(result["colour_pattern"])
+    line("colour", netmod.admits_colour_completion(pattern),
+         f"poles per colour {pattern}, "
+         f"(m0-m3)%3={(pattern[0] - pattern[3]) % 3}, "
+         f"(m1-m2)%3={(pattern[1] - pattern[2]) % 3}")
     return ok
 
 

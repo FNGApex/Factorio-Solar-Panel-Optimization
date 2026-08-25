@@ -184,6 +184,12 @@ def main(argv=None) -> int:
         max_rounds=args.max_rounds,
         composition=(cell.substations, cell.spare_tiles),
         corners=bool(settings.get("corners", True)),
+        max_depth=int(settings.get("max_depth", 0)),
+        # The colour cut (docs/02-model.md 2.7) belongs in the generator, not
+        # in this loop: every network the stream yields then already satisfies
+        # a condition the oracle would otherwise have to spend a solve
+        # refuting. It is sound here because the cell fixes an exact cover.
+        colour_cuts=bool(settings.get("colour_cuts", True)),
     )
 
     for substations, poles in networks:
