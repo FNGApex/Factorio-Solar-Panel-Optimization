@@ -166,6 +166,28 @@ figures in 10 s per solve. At 20 concurrent and 25 s per solve, 35 of 41 rows
 carry a real capacity. The maximise model needs real CPU per solve; the decision
 model does not.
 
+**Two guesses at the missing condition, both refuted.** Twelve of twenty
+refused networks were presolve `INFEASIBLE` in under 0.1 s with no uncoverable
+tile, so something cheap is being seen that this project cannot state. Two
+hypotheses were tested and neither survives:
+
+* *Free-region sizes.* If the network cut the free area into pieces, each piece
+  would have to have a size expressible as `9a + 4b`. Measured over 40 refuted
+  networks: every free area is a single connected region of exactly 2454 tiles.
+  Nothing there.
+* *Forced per-colour panel counts.* The colour system does not merely admit some
+  `(a,b,c,d)` - it determines it uniquely, so a board that cannot supply that
+  many legal panel anchors of some colour is refuted. Measured: the requirement
+  is about 50 anchors per colour against roughly 570 available, and networks
+  that pack are indistinguishable from networks that do not. Nowhere near
+  binding.
+
+Asking CP-SAT directly does not work either: gating each tile's constraint on an
+assumption literal so that
+`sufficient_assumptions_for_infeasibility` can name the conflict destroys the
+propagation that found it, and the model that was INFEASIBLE in 0.03 s becomes
+UNKNOWN in 60 s.
+
 **Sampling without the cheap filter wastes the whole run.** A span-4 walk spent
 58 558 of 60 001 solver slots on networks a condition already refutes. Use
 `--valid-only`.
