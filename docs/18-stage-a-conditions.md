@@ -234,7 +234,44 @@ Consequences worth stating plainly:
 
 ---
 
-## 18.7 What is still missing
+## 18.7 The other cell is not rigid — and it changes nothing
+
+The 8358 cell (199 panels, 7 substations, 5 poles, replaceable roboport) was run
+through the same breadth-first search, from its own decoded network:
+
+| cell | packable networks found near the decoded tile |
+| --- | ---: |
+| 8316 (198p, 5s, 10 poles) | 2 new |
+| 8358 (199p, 7s, 5 poles) | **238** |
+
+So rigidity is a property of the *cell*, not of the problem. The 8358 cell has a
+large packable neighbourhood.
+
+It does not help. Networks generated from scratch still never pack:
+
+| set | judged | pack |
+| --- | ---: | ---: |
+| 8316 cell, GPU from a random board | 60 | 0 |
+| 8316 cell, GPU seeded then drifted 2500 steps | 89 | 0 |
+| 8316 cell, 1 475 two-move teleports | 22 | 0 |
+| **8358 cell, GPU from a random board** | 200 | **0** |
+| **8358 cell, CNN's top 200 of 20 256** | 200 | **0** |
+
+Both cells give the same answer: packable networks cluster tightly around the
+networks the original author found, and nothing this project generates from
+scratch has ever landed in such a cluster.
+
+**The learned filter does not close the gap either.** A CNN trained on the 8358
+cell's 238 positives and 623 negatives reaches AUC 0.82 with precision@10% of
+0.85 on held-out rows from the same distribution — real skill. Ranking the
+20 256 GPU-generated networks with it and testing its top 200 found exactly as
+many packable networks as testing 200 at random: none. Its positives all came
+from one neighbourhood, so what it learned was that neighbourhood, and there is
+no reason to expect otherwise from a set that contains one cluster.
+
+---
+
+## 18.8 What is still missing
 
 Nothing here explains why a network that satisfies all of §18.1–18.4 fails. Of
 the first 20 refusals, 12 were presolve `INFEASIBLE` with no uncoverable tile —

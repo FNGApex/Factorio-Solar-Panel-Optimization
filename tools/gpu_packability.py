@@ -136,6 +136,28 @@ def load_rows(paths):
     return rows
 
 
+def build_packs_dataset(config, rows, device):
+    """Images and a 0/1 packability label, for cells that HAVE positives.
+
+    The 8316 cell does not - its packable set is three networks - but the 8358
+    cell does: exploring outwards from the decoded tile found 238 packing
+    networks against 442 proven infeasible, which is a trainable balance. Rows
+    the oracle left undecided are dropped rather than counted as failures,
+    because a timeout is not a proof.
+    """
+    reserved = reserved_image(config)
+    images, targets = [], []
+    for row in rows:
+        if row.get("packs") is None:
+            continue
+        images.append(to_image(config, [tuple(x) for x in row["substations"]],
+                               [tuple(x) for x in row["medium_poles"]],
+                               reserved))
+        targets.append(1.0 if row["packs"] else 0.0)
+    return (torch.stack(images).to(device),
+            torch.tensor(targets, dtype=torch.float32, device=device))
+
+
 def build_dataset(config, rows, device):
     """Images and capacities, dropping rows the oracle never actually judged.
 
@@ -171,11 +193,29 @@ def spearman(a, b):
     return float((ra * rb).sum() / (ra.norm() * rb.norm() + 1e-12))
 
 
+def roc_auc(scores, labels):
+    """Probability a random positive outranks a random negative."""
+    order = scores.argsort()
+    ranks = torch.zeros_like(scores)
+    ranks[order] = torch.arange(len(scores), dtype=scores.dtype,
+                                device=scores.device) + 1
+    positives = labels > 0.5
+    count_positive = int(positives.sum())
+    count_negative = len(labels) - count_positive
+    if not count_positive or not count_negative:
+        return float("nan")
+    rank_sum = float(ranks[positives].sum())
+    return ((rank_sum - count_positive * (count_positive + 1) / 2)
+            / (count_positive * count_negative))
+
+
 def train(args):
     device = torch.device(args.device)
     config = cfgmod.load(args.config)
     rows = load_rows(args.data)
-    images, targets = build_dataset(config, rows, device)
+    images, targets = (build_packs_dataset(config, rows, device)
+                       if args.target == "packs"
+                       else build_dataset(config, rows, device))
     if len(images) < 32:
         print(f"only {len(images)} usable rows; label more before training")
         return 1
@@ -185,8 +225,16 @@ def train(args):
     split = int(len(order) * 0.85)
     train_index, valid_index = order[:split], order[split:]
 
-    scale = targets[train_index].std().clamp(min=1.0)
-    centre = targets[train_index].mean()
+    classify = args.target == "packs"
+    scale = (torch.tensor(1.0, device=device) if classify
+             else targets[train_index].std().clamp(min=1.0))
+    centre = (torch.tensor(0.0, device=device) if classify
+              else targets[train_index].mean())
+    if classify:
+        share = float(targets[train_index].mean())
+        print(f"labels       {int(targets[train_index].sum())} pack, "
+              f"{len(train_index) - int(targets[train_index].sum())} refuted "
+              f"({100 * share:.1f}% positive)")
     print(f"rows         {len(images)} ({len(train_index)} train, "
           f"{len(valid_index)} validation)")
     print(f"capacity     mean {centre.item():.1f} kW, sd {scale.item():.1f} kW")
@@ -207,8 +255,11 @@ def train(args):
         for start in range(0, len(shuffled), args.batch):
             chunk = shuffled[start:start + args.batch]
             predicted = model(images[chunk])
-            loss = F.smooth_l1_loss((targets[chunk] - centre) / scale,
-                                    predicted)
+            loss = (F.binary_cross_entropy_with_logits(predicted,
+                                                       targets[chunk])
+                    if classify
+                    else F.smooth_l1_loss((targets[chunk] - centre) / scale,
+                                          predicted))
             optimiser.zero_grad(set_to_none=True)
             loss.backward()
             optimiser.step()
@@ -217,19 +268,25 @@ def train(args):
 
         model.eval()
         with torch.no_grad():
-            predicted = model(images[valid_index]) * scale + centre
+            raw = model(images[valid_index])
             truth = targets[valid_index]
-            mae = float((predicted - truth).abs().mean())
-            rho = spearman(predicted, truth)
+            if classify:
+                measure = f"AUC {roc_auc(raw, truth):>6.3f}"
+                top = raw.argsort(descending=True)[:max(1, len(raw) // 10)]
+                measure += f"  precision@10% {float(truth[top].mean()):>5.2f}"
+            else:
+                predicted = raw * scale + centre
+                measure = (f"MAE {float((predicted - truth).abs().mean()):>7.1f}"
+                           f" kW  spearman {spearman(predicted, truth):>6.3f}")
         if epoch % max(1, args.epochs // 10) == 0 or epoch == args.epochs - 1:
             print(f"  epoch {epoch:>3}  train {total / len(shuffled):.4f}  "
-                  f"val MAE {mae:>7.1f} kW  spearman {rho:>6.3f}", flush=True)
+                  f"val {measure}", flush=True)
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         torch.save({"state": model.state_dict(), "width": args.width,
                     "centre": float(centre), "scale": float(scale),
-                    "rows": len(images)}, args.out)
+                    "target": args.target, "rows": len(images)}, args.out)
         print(f"\nwritten      {args.out}")
     return 0
 
@@ -283,6 +340,11 @@ def main(argv=None) -> int:
     fit.add_argument("--lr", type=float, default=3e-3)
     fit.add_argument("--width", type=int, default=64)
     fit.add_argument("--seed", type=int, default=0)
+    fit.add_argument("--target", choices=("capacity", "packs"),
+                     default="capacity",
+                     help="'capacity' regresses the power a network can host; "
+                          "'packs' classifies the oracle's yes/no, which needs "
+                          "a cell that actually has positives")
     fit.add_argument("--out", type=Path, default=None)
 
     order = sub.add_parser("rank", help="score a pool of candidate networks")

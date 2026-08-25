@@ -1,0 +1,66 @@
+# Stage A for the OTHER legacy tile: the 8358 kW cell, with a replaceable
+# roboport.
+#
+# It exists to ask whether the rigidity measured for the 8316 cell is a
+# property of that cell or of the problem. The two tiles differ in every axis
+# the chart has - 199 panels against 198, 7 substations against 5, 5 medium
+# poles against 10 - so if the packable set around this one is also a handful
+# of networks, the answer is the problem. See docs/18-stage-a-conditions.md.
+#
+# The question this run answers: can Stage A produce, on its own, a network
+# that the legacy 8316 kW tile could be packed around? That tile spends 30
+# network tiles (5 substations + 10 medium poles), which the old
+# `mode = "cover"` provably cannot reach - covering every one of 2500 tiles at
+# 81 tiles covered per tile spent needs at least 31.
+extends = "../game_data.toml"
+
+[run]
+name = "nauvis_normal_replaceable_target8358kw_stage-a"
+allow_unverified = false
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "normal"
+accumulator = "normal"
+substation  = "normal"
+medium_pole = "normal"
+roboport    = "normal"
+
+[roboports]
+# The 8358 tile's asterisk lives here. Its roboport is TEMPORARY: it is only
+# needed while the farm builds itself, after which its 16 tiles are refilled
+# with exactly 4 accumulators (4 x 2x2 = 16). Credit it as 4 accumulators and
+# the tile is worth 8358 kW; leave it in place and 165 accumulators cannot
+# carry 199 panels overnight, so the same layout is worth only 8184.5 kW -
+# LESS than the 8316 tile. See legacy/blueprints/README.md.
+accumulator_substitution = 4.0
+positions = [[23, 23]]
+
+[network]
+# The 8358 chart cell. With the roboport credited as 4 accumulators:
+#
+#   199 panels, 7 substations -> 165 accumulators + 4 credited, 5 spare
+#   9*199 + 4*165 + 7*4 + 5 + 16 = 2500
+#
+# Corners are OFF for the same reason as the 8316 run, even though THIS tile
+# does carry substations at (8,8), (8,40) and (40,8): forcing them is a
+# restriction the search does not need, and leaving it off keeps the two runs
+# comparable.
+mode = "reach"
+panels = 199
+substations = 7
+corners = false
+max_depth = 0
+seconds = 600.0
+workers = 12
+max_rounds = 400
+
+[solver]
+backend = "cpsat"
+workers = 12
+time_limit_s = 1800.0
+log = false

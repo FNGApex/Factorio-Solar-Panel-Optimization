@@ -46,6 +46,13 @@ from factorio_solar.geometry import Torus                   # noqa: E402
 # the only networks the project knows to pack, so they are where a walk has to
 # start.
 LEGACY = {
+    # The 8358 tile: 199 panels, 7 substations, 5 medium poles, and a roboport
+    # that is removed once the farm is built. Its cell needs the replaceable
+    # config - with a permanent roboport the same layout is worth 8184.5 kW.
+    "legacy8358": (
+        [(7, 22), (8, 8), (8, 40), (22, 8), (22, 29), (36, 36), (40, 8)],
+        [(22, 37), (24, 45), (38, 23), (42, 15), (45, 24)],
+    ),
     "legacy": (
         [(5, 38), (21, 12), (21, 30), (38, 8), (39, 30)],
         [(5, 2), (5, 9), (5, 16), (6, 23), (6, 30),
@@ -385,6 +392,12 @@ def main(argv=None) -> int:
                              "much instead of teleporting")
     parser.add_argument("--seconds", type=float, default=20.0)
     parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--head", type=int, default=0,
+                        help="with --networks, label only the first N, which "
+                             "is how a ranking's top slice is tested")
+    parser.add_argument("--tail", type=int, default=0,
+                        help="with --networks, label only the last N - the "
+                             "control slice for the same experiment")
     parser.add_argument("--valid-only", action="store_true",
                         help="resample until the network passes every cheap "
                              "condition, so the solver's time goes on "
@@ -476,7 +489,12 @@ def main(argv=None) -> int:
     jobs = []
     if args.networks:
         data = json.loads(args.networks.read_text())
-        for net in data["networks"]:
+        chosen = data["networks"]
+        if args.head:
+            chosen = chosen[:args.head]
+        elif args.tail:
+            chosen = chosen[-args.tail:]
+        for net in chosen:
             jobs.append(([tuple(x) for x in net["substations"]],
                          [tuple(x) for x in net["medium_poles"]],
                          args.seconds))
