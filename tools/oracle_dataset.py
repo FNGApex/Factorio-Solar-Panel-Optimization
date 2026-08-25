@@ -72,6 +72,22 @@ def _setup(config_path, mode="packs"):
                                    int(settings["substations"]))
 
 
+_TORUS: dict = {}
+
+
+def _torus_for(config):
+    """One Torus per grid, not one per call.
+
+    Rejection sampling calls this millions of times - a span-4 walk rejects
+    roughly 33 draws per accepted candidate - and rebuilding the geometry each
+    time made sampling slower than the solving it feeds.
+    """
+    key = (config.rows, config.cols, config.periodic)
+    if key not in _TORUS:
+        _TORUS[key] = Torus(*key)
+    return _TORUS[key]
+
+
 def exact_conditions(config, substations, poles):
     """Every necessary condition the project can state, cheaply.
 
@@ -87,7 +103,7 @@ def exact_conditions(config, substations, poles):
     except netmod.NetworkError:
         return False, "overlap"
 
-    torus = Torus(config.rows, config.cols, config.periodic)
+    torus = _torus_for(config)
     reached = set()
     for roots, spec in ((sub_roots, config.substation),
                         (pole_roots, config.medium_pole)):

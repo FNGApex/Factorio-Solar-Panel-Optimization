@@ -14,4 +14,5 @@ is true now**.
 | Session | Subject |
 | --- | --- |
 | [2026-08-25-stage-a.md](2026-08-25-stage-a.md) | Decoding the legacy blueprints, encoding the design chart, and four failed Stage A formulations |
+| [2026-08-25-gpu-stage-a.md](2026-08-25-gpu-stage-a.md) | Two new necessary conditions, CP-SAT refuted as a Stage A generator, the GPU search that replaced it, and the walk that measured how sparse packability is |
 | [2026-08-25-config-wiring.md](2026-08-25-config-wiring.md) | Closing items 2-4 of the Stage A handoff: suite re-run and logged, `max_depth` wired through the config, the baseline's unbuildable network replaced |

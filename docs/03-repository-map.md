@@ -38,7 +38,7 @@ preserved under `legacy/`.
 │
 ├── blueprints/                          committed blueprint strings
 │
-├── docs/                                this documentation set (01–17, plus sessions/)
+├── docs/                                this documentation set (01–18, plus sessions/)
 │
 ├── results/                             solver output — gitignored, local only
 │
