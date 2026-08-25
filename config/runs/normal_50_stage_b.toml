@@ -1,0 +1,42 @@
+# Stage B on the network Stage A produced for chart cell (198 panels, 5 substations).
+#
+# The network below was NOT copied from the legacy blueprint. It came out of
+# tools/stage_a.py under the placement-reach rule with three corner substations
+# forced for tileability; it shares no substation or pole position with the
+# decoded 8316 tile beyond those three corners.
+#
+# Target: 198 solar panels, 168 accumulators -> 8316.0 kW, an exact cover of
+# all 2500 tiles. Toroidal, matching the legacy model: footprints and supply
+# windows both wrap, so entities may hang over the seam into the neighbour's
+# ground.
+extends = "../game_data.toml"
+
+[run]
+name = "normal_50_stage_b"
+allow_unverified = false
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "normal"
+accumulator = "normal"
+substation  = "normal"
+medium_pole = "normal"
+roboport    = "normal"
+
+[roboports]
+positions = [[23, 23]]
+
+[network]
+mode = "explicit"
+substations  = [[8, 8], [8, 40], [37, 44], [40, 8], [42, 22]]
+medium_poles = [[9, 25], [17, 25], [22, 29], [23, 22], [23, 37], [23, 47], [25, 5], [25, 14], [30, 30], [34, 24]]
+
+[solver]
+backend = "cpsat"
+workers = 24
+time_limit_s = 900.0
+log = false

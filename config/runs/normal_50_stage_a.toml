@@ -1,0 +1,52 @@
+# Stage A only, at normal quality, under the placement-reach rule.
+#
+# The question this run answers: can Stage A produce, on its own, a network
+# that the legacy 8316 kW tile could be packed around? That tile spends 30
+# network tiles (5 substations + 10 medium poles), which the old
+# `mode = "cover"` provably cannot reach - covering every one of 2500 tiles at
+# 81 tiles covered per tile spent needs at least 31.
+extends = "../game_data.toml"
+
+[run]
+name = "normal_50_stage_a"
+allow_unverified = false
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "normal"
+accumulator = "normal"
+substation  = "normal"
+medium_pole = "normal"
+roboport    = "normal"
+
+[roboports]
+positions = [[23, 23]]
+
+[network]
+mode = "reach"
+# A CHART CELL, not a tile budget. Panels and substations are the two axes of
+# the author's design chart; the accumulator count follows from the perfect
+# ratio and the medium poles come out of whatever tiles are spare.
+#
+#   198 panels, 5 substations -> 168 accumulators, 10 spare -> 8316 kW
+#
+# 5 is the largest substation count that still leaves the >=10 spare tiles the
+# author calls "basically guaranteed to be doable"; 6 leaves only 6. The author
+# calls this cell "a five substation, 10 medium pole grid, which is really
+# pushing the limits".
+panels = 198
+substations = 5
+corners = true          # three forced corner substations, for tileability
+seconds = 600.0
+workers = 12
+max_rounds = 400
+
+[solver]
+backend = "cpsat"
+workers = 12
+time_limit_s = 1800.0
+log = false

@@ -15,6 +15,8 @@ Three modes, all declared in TOML rather than in code:
 
 from __future__ import annotations
 
+import numpy as np
+
 from .geometry import Torus
 from .runlog import get as get_logger
 
@@ -132,6 +134,498 @@ def _reject_overlaps(config, substations, medium_poles) -> None:
             + ", ".join(f"{name} at {coord}" for name, coord in clashes)
             + ". A distributor cannot share tiles with a roboport."
         )
+
+
+def corner_positions(config):
+    """The three corner substations the author forces for tileability.
+
+    ``legacy/coverage_objectives.py`` pins them at ``(8, 8)``,
+    ``(8, grid-10)`` and ``(grid-10, 8)`` - on a 50-tile axis that is (8,8),
+    (8,40) and (40,8). Substation wire reach is 18 and the gap between (8,8)
+    and (8,40) is 50-32 = 18 across the seam, so the pair bridges the wrap
+    exactly. The decoded 8358 tile carries substations at all three.
+    """
+    lo = 8
+    hi_row, hi_col = config.rows - 10, config.cols - 10
+    return [(lo, lo), (lo, hi_col), (hi_row, lo)]
+
+
+def placement_window(config, spec) -> tuple[int, int]:
+    """Offsets of the tiles a distributor can POWER A BUILDING ON.
+
+    ``minimum_cover`` asks that every tile be powered. The packing never needs
+    that: a building is legal when ONE of its tiles is powered, so what matters
+    for tile ``t`` is whether SOME placement covering ``t`` touches the supply.
+
+    For a building of side ``s`` the anchors covering ``t`` run over
+    ``[t-s+1, t]``, and their footprints span ``[t-s+1, t+s-1]``. A powered tile
+    ``p`` shares a placement with ``t`` exactly when ``|t-p| <= s-1`` on both
+    axes, so the reachable set is the supply window grown by ``s-1``.
+
+    With the largest building 3x3 this grows an 18x18 substation area to 22x22
+    and a 7x7 pole area to 11x11 - and for a bare tile it is the 5x5 box the
+    legacy Stage A tested, which is where that 5x5 comes from.
+
+    This is a NECESSARY condition for an exact cover, not a sufficient one.
+    """
+    lo, hi = spec.supply_window
+    reach = max(config.solar.size, config.accumulator.size) - 1
+    return lo - reach, hi + reach
+
+
+def _wire_graph(config, chosen):
+    """Adjacency over chosen distributors, linked when both wire reaches span.
+
+    ``chosen`` is ``[(root, spec), ...]``. Distance is measured centre to
+    centre, which is why each distributor carries a ``wire_offset``; a link
+    needs the gap to sit inside BOTH endpoints' reach, so the binding figure is
+    the smaller of the two.
+    """
+    torus = Torus(config.rows, config.cols, config.periodic)
+    centres = []
+    for root, spec in chosen:
+        row, col = torus.coordinate(int(root))
+        centres.append((row + spec.wire_offset, col + spec.wire_offset,
+                        float(spec.wire_reach)))
+    adjacency = {index: set() for index in range(len(centres))}
+    for i, (ri, ci, reach_i) in enumerate(centres):
+        for j in range(i + 1, len(centres)):
+            rj, cj, reach_j = centres[j]
+            dr, dc = abs(ri - rj), abs(ci - cj)
+            if config.periodic:
+                dr, dc = min(dr, config.rows - dr), min(dc, config.cols - dc)
+            if (dr * dr + dc * dc) ** 0.5 <= min(reach_i, reach_j):
+                adjacency[i].add(j)
+                adjacency[j].add(i)
+    return adjacency
+
+
+def _link_map(config, chosen):
+    """``(name, root) -> [(name, root), ...]`` pairs that can share a wire.
+
+    A wire needs the centre-to-centre gap to sit inside BOTH endpoints'
+    reach, so a substation-to-pole link is bounded by the pole's shorter one.
+    Built with numpy because the naive double loop over ~5000 candidates of
+    each type is the slowest thing in Stage A by a wide margin.
+    """
+    import numpy as np
+
+    torus = Torus(config.rows, config.cols, config.periodic)
+    specs = {"substation": config.substation, "medium_pole": config.medium_pole}
+    roots = {name: np.fromiter(bag, dtype=int, count=len(bag))
+             for name, bag in chosen.items()}
+    centre = {}
+    for name, spec in specs.items():
+        rows, cols = np.divmod(roots[name], config.cols)
+        centre[name] = (rows + spec.wire_offset, cols + spec.wire_offset)
+
+    links: dict[tuple[str, int], list[tuple[str, int]]] = {
+        (name, int(root)) for name in chosen for root in roots[name]
+    }
+    links = {key: [] for key in links}
+
+    for a in specs:
+        for b in specs:
+            reach = min(float(specs[a].wire_reach), float(specs[b].wire_reach))
+            ra, ca = centre[a]
+            rb, cb = centre[b]
+            dr = np.abs(ra[:, None] - rb[None, :])
+            dc = np.abs(ca[:, None] - cb[None, :])
+            if config.periodic:
+                dr = np.minimum(dr, config.rows - dr)
+                dc = np.minimum(dc, config.cols - dc)
+            near = (dr * dr + dc * dc) <= reach * reach
+            if a == b:
+                np.fill_diagonal(near, False)
+            for i, root_a in enumerate(roots[a]):
+                hits = roots[b][np.flatnonzero(near[i])]
+                links[(a, int(root_a))].extend((b, int(r)) for r in hits)
+    return links
+
+
+def _components(adjacency):
+    seen, groups = set(), []
+    for start in adjacency:
+        if start in seen:
+            continue
+        group, stack = {start}, [start]
+        seen.add(start)
+        while stack:
+            node = stack.pop()
+            for neighbour in adjacency[node]:
+                if neighbour not in seen:
+                    seen.add(neighbour)
+                    group.add(neighbour)
+                    stack.append(neighbour)
+        groups.append(group)
+    return groups
+
+
+def compositions_for(config, budget: int):
+    """``(substations, poles)`` splits that spend exactly ``budget`` tiles.
+
+    Ordered most-poles-first. A medium pole is the cheap relay - 1 tile for 9
+    tiles of wire reach - so pole-heavy networks are the connectable ones,
+    which is the opposite of what minimising the piece count produces.
+    """
+    sub_area = config.substation.size ** 2
+    pole_area = config.medium_pole.size ** 2
+    out = []
+    for subs in range(budget // sub_area + 1):
+        remainder = budget - subs * sub_area
+        if remainder % pole_area:
+            continue
+        out.append((subs, remainder // pole_area))
+    return out
+
+
+def sweep_placement_cover(config, *, budget: int, seconds: float = 240.0,
+                          workers: int = 8, max_rounds: int = 150):
+    """Try every composition at ``budget`` tiles until one wires up.
+
+    Composition is a search parameter here rather than something the model
+    optimises - see the note in ``placement_cover``. Each split gets its own
+    solve; the first that yields a single electric network wins.
+    """
+    attempts = compositions_for(config, budget)
+    LOG.info("stage A sweep: %d composition(s) at %d tiles: %s",
+             len(attempts), budget, attempts)
+    failures = []
+    for subs, poles in attempts:
+        LOG.info("stage A: trying %d substations + %d medium poles", subs, poles)
+        try:
+            return placement_cover(
+                config, budget=budget, seconds=seconds, workers=workers,
+                max_rounds=max_rounds, composition=(subs, poles),
+            )
+        except NetworkError as error:
+            LOG.info("stage A: %d+%d failed - %s", subs, poles, error)
+            failures.append(f"{subs} substations + {poles} poles: {error}")
+    raise NetworkError(
+        f"no composition at {budget} tiles produced a connected network:\n  "
+        + "\n  ".join(failures)
+    )
+
+
+def iter_placement_covers(config, *, budget: int | None = None,
+                          seconds: float = 300.0, workers: int = 8,
+                          max_rounds: int = 60,
+                          composition: tuple[int, int] | None = None,
+                          corners: bool = True, max_depth: int = 0):
+    """Stage A under the rule the packing actually needs.
+
+    Returns ``(substation_roots, medium_pole_roots)``.
+
+    Four requirements, all of them things the real legacy networks satisfy:
+
+    * every tile reachable in the ``placement_window`` sense;
+    * the fixed roboport itself powered - it is a building too, and unlike a
+      panel it cannot be moved to meet the supply;
+    * no two distributors sharing a tile, and none on the roboport;
+    * the whole network wired into ONE electric network.
+
+    Connectivity is enforced by lazy cuts rather than modelled up front: a flow
+    formulation over ~5000 candidates is far larger than the handful of rounds
+    this needs in practice. Each round adds a generalised subtour cut for a
+    component that is cut off from the rest.
+
+    ``budget`` fixes the tile spend instead of minimising it. That matters:
+    the CHEAPEST network under this rule is far too sparse to pack, because the
+    rule is necessary and not sufficient. Asking for a specific budget is what
+    lets Stage A aim at a network Stage B can actually use.
+    """
+    from ortools.sat.python import cp_model
+
+    torus = Torus(config.rows, config.cols, config.periodic)
+    reserved = reserved_tiles(config)
+    specs = {"substation": config.substation, "medium_pole": config.medium_pole}
+
+    model = cp_model.CpModel()
+    chosen: dict[str, dict[int, object]] = {}
+    occupies: list[list] = [[] for _ in range(torus.area)]
+    reaches: list[list] = [[] for _ in range(torus.area)]
+    powers: list[list] = [[] for _ in range(torus.area)]
+
+    for name, spec in specs.items():
+        lo, hi = placement_window(config, spec)
+        slo, shi = spec.supply_window
+        bag: dict[int, object] = {}
+        for root in range(torus.area):
+            footprint = torus.footprint(root, spec.size)
+            if {int(t) for t in footprint} & reserved:
+                continue
+            var = model.new_bool_var(f"{name[0].upper()}{root}")
+            bag[root] = var
+            for tile in footprint:
+                occupies[int(tile)].append(var)
+            for tile in torus.window(root, lo, hi):
+                reaches[int(tile)].append(var)
+            for tile in torus.window(root, slo, shi):
+                powers[int(tile)].append(var)
+        chosen[name] = bag
+
+    # every tile must be coverable by some powered building
+    for tile in range(torus.area):
+        if not reaches[tile]:
+            raise NetworkError(
+                f"tile {torus.coordinate(tile)} is out of reach of every "
+                f"distributor position that avoids the fixed buildings"
+            )
+        model.add_bool_or(reaches[tile])
+
+    # the roboport is a building too, and it cannot move to meet the supply
+    for row, column in config.roboport_positions:
+        root = torus.index(row, column)
+        options = {v.index: v for tile in torus.footprint(root, config.roboport.size)
+                   for v in powers[int(tile)]}
+        if not options:
+            raise NetworkError(
+                f"no distributor position can power the roboport at "
+                f"{(row, column)}"
+            )
+        model.add_bool_or(list(options.values()))
+
+    # distributors may not overlap each other
+    for tile in range(torus.area):
+        if len(occupies[tile]) > 1:
+            model.add_at_most_one(occupies[tile])
+
+    cost = sum(spec.size ** 2 * sum(chosen[name].values())
+               for name, spec in specs.items())
+    if budget is not None:
+        model.add(cost == int(budget))
+    elif composition is None:
+        # Only minimise when nothing else pins the shape. With a chart cell the
+        # tile spend is already decided by the cell, and minimising would just
+        # drift off it.
+        model.minimize(cost)
+
+    # -- connectivity, part 1: every distributor needs a wired neighbour ----
+    #
+    # Necessary for a connected network of more than one piece, and cheap. On
+    # its own the lazy cuts below never converged: the solver kept returning
+    # perfectly valid reach-covers shattered into eight or more islands,
+    # because with the budget fixed there is no objective pulling it towards
+    # connected ones. This clause removes every isolated distributor up front.
+    links = _link_map(config, chosen)
+    for key, neighbours in links.items():
+        if not neighbours:
+            # nothing can ever wire to it, so it can never be part of the net
+            model.add(chosen[key[0]][key[1]] == 0)
+            continue
+        model.add_bool_or(
+            [chosen[key[0]][key[1]].negated()]
+            + [chosen[n][r] for n, r in neighbours]
+        )
+
+    # -- connectivity, part 3: hop-indexed reachability ---------------------
+    #
+    # The lazy subtour cuts are only a bias; this is the real thing. `at[v][k]`
+    # means "v is chosen and lies within k wire hops of the root". Exactly one
+    # chosen distributor is the root at depth 0, a node may only be reached at
+    # depth k if it was already reached at k-1 or some NEIGHBOUR was, and every
+    # chosen node must be reached by depth `max_depth`. Chains therefore
+    # terminate at the single root, which is connectivity by construction - no
+    # cut loop, no rounds.
+    #
+    # Depth has to be a variable, not a static rank. A static rank ordered by
+    # graph distance from a fixed reference collapses (substation reach is 18,
+    # so almost everything is 2 hops from anywhere and ties fall back to index
+    # order - which is exactly the flaw that orphans positions in the legacy
+    # Stage A). Measured against the real 8316 network, hop-BFS depth admits it
+    # from every possible root; ordering by geometric distance does not.
+    #
+    # `max_depth` must be generous: that network runs a five-pole chain
+    # (5,2)-(5,9)-(5,16)-(6,23)-(6,30) before reaching a substation.
+    if max_depth:
+        keys = list(links)
+        is_root = {k: model.new_bool_var(f"root{k[0][0]}{k[1]}") for k in keys}
+        model.add_exactly_one(is_root.values())
+        at = {}
+        for depth in range(max_depth + 1):
+            for key in keys:
+                at[key, depth] = model.new_bool_var(
+                    f"at{key[0][0]}{key[1]}_{depth}")
+        literals = 0
+        for key in keys:
+            var = chosen[key[0]][key[1]]
+            model.add_implication(is_root[key], var)
+            model.add(at[key, 0] == is_root[key])
+            for depth in range(1, max_depth + 1):
+                here = at[key, depth]
+                model.add_implication(at[key, depth - 1], here)
+                model.add_implication(here, var)
+                options = [at[key, depth - 1]] + [
+                    at[(n, r), depth - 1] for n, r in links[key]]
+                model.add_bool_or([here.negated(), *options])
+                literals += len(options) + 1
+            # everything chosen must have been reached by the last layer
+            model.add_implication(var, at[key, max_depth])
+        LOG.info("connectivity: hop-indexed to depth %d over %d candidates, "
+                 "%d clause literals", max_depth, len(keys), literals)
+
+    # -- connectivity, part 2: fix the composition, do not minimise pieces --
+    #
+    # Minimising the piece count was exactly backwards. It drove the search to
+    # 7 substations + 2 poles, where the substations must spread so far to
+    # satisfy reach (7 x 484 against 2500 tiles is only 1.35x redundancy) that
+    # they fall outside each other's 18-tile wire reach: every solution came
+    # back in 2 or 3 pieces and no amount of cutting fixed it.
+    #
+    # A medium pole is the cheap relay that makes a network connectable - 1
+    # tile for 9 tiles of reach - which is why the legacy tile spends 10 of
+    # them. So the composition is a search parameter, not something to
+    # optimise: `composition` fixes (substations, poles) and the caller sweeps.
+    if composition is not None:
+        want_subs, want_poles = composition
+        model.add(sum(chosen["substation"].values()) == int(want_subs))
+        # Poles come OUT of the chart cell's spare tiles, so the count is a
+        # ceiling rather than a quota: the cell says how many tiles are
+        # available, not how many must be spent.
+        model.add(sum(chosen["medium_pole"].values()) <= int(want_poles))
+
+    # -- tileability, the author's device ----------------------------------
+    #
+    # Linear constraints for "this network connects to its own copies" are
+    # harder than connectivity, and the author's answer was to stop looking:
+    # force substations into three corners, which bridges both wrapped axes by
+    # construction. Explicitly sufficient and not necessary - "there might be a
+    # perfectly tileable network with substations away from the corners" - and
+    # chosen, in their words, "because at this point, I was really tired".
+    #
+    # Kept because it is also an enormous search reduction, and because the
+    # 8358 tile's network really does carry substations at (8,8), (8,40) and
+    # (40,8), exactly where legacy/coverage_objectives.py pins them.
+    if corners:
+        for row, column in corner_positions(config):
+            root = torus.index(row, column)
+            var = chosen["substation"].get(root)
+            if var is None:
+                raise NetworkError(
+                    f"the tileability corner substation at {(row, column)} "
+                    f"clashes with a fixed building"
+                )
+            model.add(var == 1)
+
+    solver = cp_model.CpSolver()
+    solver.parameters.num_workers = int(workers)
+    solver.parameters.max_time_in_seconds = float(seconds)
+
+    class _StopWhenWired(cp_model.CpSolverSolutionCallback):
+        """Take the first incumbent that is already one electric network.
+
+        The objective only biases towards connectable networks; it cannot
+        express connectivity itself. Testing each incumbent as it arrives means
+        a usable network is taken the moment the search stumbles on one,
+        instead of waiting for the objective to prove optimality first.
+        """
+
+        def __init__(self):
+            super().__init__()
+            self.wired = None
+            self.seen = 0
+
+        def on_solution_callback(self):
+            self.seen += 1
+            picked = [(root, specs[name]) for name in specs
+                      for root, var in chosen[name].items() if self.value(var)]
+            if len(_components(_wire_graph(config, picked))) <= 1:
+                self.wired = picked
+                self.stop_search()
+
+    def _emit(picked):
+        """Split a solution into (substations, poles) and bar it from recurring.
+
+        The no-good cut is what turns Stage A from "find a network" into "find
+        networks": each accepted one is forbidden, so the next solve must find a
+        different one. Stage B then decides which of them can actually be
+        packed, because the reach rule this model enforces is necessary and not
+        sufficient - passing it does not promise an exact cover exists.
+        """
+        model.add(sum(chosen["substation" if spec is config.substation
+                             else "medium_pole"][root]
+                      for root, spec in picked) <= len(picked) - 1)
+        substations = tuple(sorted(
+            root for root, spec in picked if spec is config.substation))
+        poles = tuple(sorted(
+            root for root, spec in picked if spec is config.medium_pole))
+        _reject_overlaps(config, substations, poles)
+        return substations, poles
+
+    found = 0
+    for round_index in range(max_rounds):
+        watcher = _StopWhenWired()
+        status = solver.solve(model, watcher)
+        if watcher.wired is not None:
+            found += 1
+            LOG.info("stage A: network %d wired after %d incumbent(s) in "
+                     "round %d", found, watcher.seen, round_index + 1)
+            yield _emit(watcher.wired)
+            continue
+        if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            if found:
+                LOG.info("stage A: no further networks after %d (%s)",
+                         found, solver.status_name(status))
+                return
+            raise NetworkError(
+                f"no network satisfies the placement-reach rule"
+                + (f" at a budget of {budget} tiles" if budget else "")
+                + f" ({solver.status_name(status)} after {round_index} "
+                f"connectivity round(s))"
+            )
+        picked = [(root, specs[name]) for name in specs
+                  for root, var in chosen[name].items() if solver.value(var)]
+        groups = _components(_wire_graph(config, picked))
+        spent = sum(spec.size ** 2 for _, spec in picked)
+        LOG.debug("stage A round %d: %d distributors, %d tiles, %d component(s)",
+                  round_index + 1, len(picked), spent, len(groups))
+        if len(groups) <= 1:
+            found += 1
+            LOG.info("stage A: network %d wired in round %d",
+                     found, round_index + 1)
+            yield _emit(picked)
+            continue
+
+        # Generalised subtour cut per severed component: either drop one of its
+        # members, or bring in a distributor that can reach it.
+        for group in groups:
+            inside = [picked[i] for i in group]
+            inside_vars, neighbour_vars = [], {}
+            for root, spec in inside:
+                name = "substation" if spec is config.substation else "medium_pole"
+                inside_vars.append(chosen[name][root])
+            row_col = [(torus.coordinate(int(r)), spec) for r, spec in inside]
+            for name, spec in specs.items():
+                for root, var in chosen[name].items():
+                    if any(var is v for v in inside_vars):
+                        continue
+                    rr, cc = torus.coordinate(root)
+                    for (ir, ic), ispec in row_col:
+                        dr = abs(rr + spec.wire_offset - (ir + ispec.wire_offset))
+                        dc = abs(cc + spec.wire_offset - (ic + ispec.wire_offset))
+                        if config.periodic:
+                            dr, dc = min(dr, config.rows - dr), min(dc, config.cols - dc)
+                        if (dr * dr + dc * dc) ** 0.5 <= min(
+                                float(spec.wire_reach), float(ispec.wire_reach)):
+                            neighbour_vars[var.index] = var
+                            break
+            model.add(sum(inside_vars) - sum(neighbour_vars.values())
+                      <= len(inside_vars) - 1)
+
+    if not found:
+        raise NetworkError(
+            f"connectivity did not close after {max_rounds} rounds; the last "
+            f"network was still split"
+        )
+    LOG.info("stage A: round cap (%d) reached after %d network(s)",
+             max_rounds, found)
+
+
+def placement_cover(config, **kwargs):
+    """The first network ``iter_placement_covers`` yields."""
+    for network in iter_placement_covers(config, **kwargs):
+        return network
+    raise NetworkError("no network satisfied the placement-reach rule")
 
 
 def minimum_cover(config, spec, *, seconds: float = 120.0):
@@ -298,6 +792,60 @@ def build(config) -> tuple[tuple[int, ...], tuple[int, ...]]:
         result = (roots, ()) if name == "substation" else ((), roots)
         _reject_overlaps(config, *result)
         return result
+
+    if mode == "reach":
+        # Stage A under the rule the packing needs, not full tile coverage.
+        #
+        # The preferred form names a CHART CELL - panels and substations - and
+        # lets the spare tiles decide how many medium poles there is room for.
+        # That is the author's own parameterisation; a bare tile budget is the
+        # derivation run backwards and is kept only for exploration.
+        panels = settings.get("panels")
+        if panels is not None:
+            from .chart import cell as chart_cell
+            target = chart_cell(config, int(panels),
+                                int(settings["substations"]))
+            if target.spare_tiles < 0:
+                raise NetworkError(
+                    f"chart cell {panels}p/{settings['substations']}s does not "
+                    f"fit: {target.spare_tiles} spare tiles"
+                )
+            LOG.info("stage A target cell: %s", target.describe())
+            substations, poles = placement_cover(
+                config,
+                budget=None,
+                seconds=float(settings.get("seconds", 600.0)),
+                workers=int(settings.get("workers", 8)),
+                max_rounds=int(settings.get("max_rounds", 400)),
+                composition=(target.substations, target.spare_tiles),
+                corners=bool(settings.get("corners", True)),
+            )
+            LOG.info("network: %d substations + %d medium poles for cell "
+                     "%dp/%ds", len(substations), len(poles),
+                     target.panels, target.substations)
+            return substations, poles
+
+        budget = settings.get("budget")
+        if budget is None:
+            substations, poles = placement_cover(
+                config,
+                seconds=float(settings.get("seconds", 300.0)),
+                workers=int(settings.get("workers", 8)),
+            )
+        else:
+            substations, poles = sweep_placement_cover(
+                config,
+                budget=int(budget),
+                seconds=float(settings.get("seconds", 240.0)),
+                workers=int(settings.get("workers", 8)),
+                max_rounds=int(settings.get("max_rounds", 150)),
+            )
+        LOG.info("network: %d substations + %d medium poles from a "
+                 "placement-reach cover, %d tiles of %d",
+                 len(substations), len(poles),
+                 len(substations) * config.substation.size ** 2
+                 + len(poles) * config.medium_pole.size ** 2, torus.area)
+        return substations, poles
 
     if mode == "explicit":
         substations = tuple(
