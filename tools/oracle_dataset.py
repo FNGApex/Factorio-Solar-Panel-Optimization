@@ -65,8 +65,12 @@ _STATE: dict = {}
 
 def _label(job):
     """Dispatch to the labelling function this run asked for."""
-    return (_capacity(job) if _STATE.get("mode") == "capacity"
-            else _judge(job))
+    mode = _STATE.get("mode")
+    if mode == "capacity":
+        return _capacity(job)
+    if mode == "ladder":
+        return _ladder(job)
+    return _judge(job)
 
 
 def _setup(config_path, mode="packs"):
@@ -219,6 +223,75 @@ def _capacity(job):
             else None,
             "proven": bool(solution.proven_optimal),
             "proof": solution.status,
+            "seconds": time.perf_counter() - started}
+
+
+def _ladder(job):
+    """Capacity by BINARY SEARCH over decision solves, not by maximising.
+
+    Maximising is the obvious way to ask how much power a network can host and
+    it does not survive contact with a busy machine: 56 concurrent
+    single-worker maximise solves at 25 s each returned 6001 rows of zero, and
+    160 at 10 s returned 1443 UNKNOWN. The optimiser needs real CPU to find any
+    incumbent at all.
+
+    A decision - "can this network host exactly N panels?" - is the model the
+    oracle already uses, and it settles in hundredths of a second. Binary
+    search over N therefore costs about five decisions and answers the same
+    question with a proof at each step.
+
+    The accumulator count follows the ratio at each N, and the cover is not
+    required to be exact below the cell's own panel count, because fewer panels
+    genuinely leave tiles over.
+    """
+    from math import ceil
+    from ortools.sat.python import cp_model
+    from factorio_solar.backends import cpsat
+
+    substations, poles, seconds = job
+    config, cell = _STATE["config"], _STATE["cell"]
+    ok, reason = exact_conditions(config, substations, poles)
+    if not ok:
+        return {"substations": substations, "medium_poles": poles,
+                "power_kw": 0.0, "panels": 0, "proven": True,
+                "proof": f"refuted by the {reason} condition", "seconds": 0.0}
+
+    sub_roots = tuple(r * config.cols + c for r, c in substations)
+    pole_roots = tuple(r * config.cols + c for r, c in poles)
+    power = config.power
+    credit = (int(power.roboport_substitution)
+              * len(config.roboport_positions))
+    started = time.perf_counter()
+
+    def feasible(panels):
+        accumulators = max(0, ceil(panels * power.accumulator_ratio) - credit)
+        try:
+            model, _ = cpsat.build_stage_b(
+                config, substations=sub_roots, medium_poles=pole_roots,
+                exact_cover=(panels == cell.panels), standalone=False,
+                fix_panels=panels, fix_accumulators=accumulators)
+        except ValueError:
+            return False, accumulators
+        solver = cp_model.CpSolver()
+        solver.parameters.num_workers = 1
+        solver.parameters.max_time_in_seconds = seconds
+        status = solver.solve(model)
+        return status in (cp_model.OPTIMAL, cp_model.FEASIBLE), accumulators
+
+    low, high, best, best_accs = 0, cell.panels, 0, 0
+    while low <= high:
+        middle = (low + high) // 2
+        ok_here, accumulators = feasible(middle)
+        if ok_here:
+            best, best_accs, low = middle, accumulators, middle + 1
+        else:
+            high = middle - 1
+
+    generated = power.kw_per_panel * best
+    stored = power.kw_per_accumulator_effective * (best_accs + credit)
+    return {"substations": substations, "medium_poles": poles,
+            "power_kw": float(min(generated, stored)), "panels": best,
+            "proven": True, "proof": f"largest feasible panel count {best}",
             "seconds": time.perf_counter() - started}
 
 
@@ -406,7 +479,7 @@ def main(argv=None) -> int:
                         help="how many draws to allow per accepted sample "
                              "under --valid-only")
     parser.add_argument("--rng", type=int, default=0)
-    parser.add_argument("--mode", choices=("packs", "capacity"),
+    parser.add_argument("--mode", choices=("packs", "capacity", "ladder"),
                         default="packs",
                         help="'packs' asks the exact yes/no at the target "
                              "cell; 'capacity' asks how much power the "

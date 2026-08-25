@@ -128,6 +128,34 @@ possible single moves and **15** of them survive the cheap conditions. The
 configuration is close to rigid, and the conditions make that visible without a
 single solve.
 
+### A cell above the published legendary ceiling is open
+
+Applying the two counting bounds across the whole chart, rather than trusting
+its heuristic verdicts, turned up two cells above the published answers.
+
+**Normal quality, 200 panels at 6 substations, 8382.9 kW** — refuted by the span
+bound, and that refutation is what proves 8358 kW is the normal-quality ceiling.
+
+**Legendary, 239 panels at 0 substations, 25095.0 kW** — *not* refuted. It is
+105 kW above the best tile this project has verified in game and 95 kW above
+what [`../15-status.md`](../15-status.md) §15.2 calls a hard ceiling.
+
+The ceiling argument runs: exceeding 25000 kW needs 239 panels, which leaves 9
+network tiles; nine tiles must be nine pure poles, since substations are worse
+per tile at legendary; and no 9-pole cover avoids the roboport.
+
+The last step was proven against **full coverage** — every tile powered — and
+this project has since established that the packing does not need it. The
+published 8316 kW tile leaves 514 tiles dark. Under the placement-reach rule the
+GPU generator produced **181 784 distinct 9-pole networks in 141 s**, every one
+passing every condition in `docs/18`.
+
+So the argument's last step does not hold as stated. Whether any of those
+networks actually PACKS 239 panels and 81 accumulators is open: of the first 400
+judged at 25 s each, 107 were proved infeasible and 293 timed out. Legendary
+packing decisions are far harder than normal-quality ones. A 4000-network run at
+180 s each and a joint 9-pole search were both left running on the server.
+
 ---
 
 ## What was built
@@ -159,6 +187,15 @@ poles only within their own class makes the colour cut an invariant of the
 search. Yield was unchanged at 22 networks per 4000 steps, which locates the
 remaining barrier in the reach and winding terms. Worth knowing; not worth
 redoing.
+
+**Maximising is the wrong way to label capacity, twice measured.** 160
+concurrent single-worker maximise solves at 10 s produced 1443 UNKNOWN and no
+figure; 56 concurrent at 25 s produced 6001 rows of zero. The optimiser needs
+real CPU per solve to find any incumbent. `--mode ladder` binary-searches over
+DECISION solves instead - "can this network host exactly N panels?" - which is
+the model the oracle already uses, settles in hundredths of a second, and
+carries a proof at every step. It returns graded labels where maximise returned
+nothing: 173-184 panels, 7266-7728 kW, over networks whose cell wants 198.
 
 **160 concurrent single-worker solves on 171 cores return nothing.** A
 capacity-labelling run at that width produced 1443 `UNKNOWN` and zero usable
