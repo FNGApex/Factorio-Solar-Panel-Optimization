@@ -28,6 +28,8 @@ the tradeoff charts and the current results.
 | [13-architecture.md](13-architecture.md) | The config-driven rewrite: packages, CLI, backends |
 | [14-tradeoff-charts.md](14-tradeoff-charts.md) | Panels-vs-network heatmaps, and how to read them |
 | [15-status.md](15-status.md) | Results, what is proven, what is open |
+| [16-original-methodology.md](16-original-methodology.md) | The author's own method, summarised from the video transcript |
+| [17-design-chart.md](17-design-chart.md) | The design chart encoded: chart cells, the parity theorem, the full cycle |
 
 ## Summary
 
