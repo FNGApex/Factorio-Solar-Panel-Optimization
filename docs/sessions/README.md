@@ -1,0 +1,16 @@
+# Session handoffs
+
+**These are not reference documentation.** Files here are point-in-time records
+of a working session: what was measured, what was tried, what failed and why,
+and what the next session should pick up. They go stale by design.
+
+The maintained reference lives in [`../`](../README.md), numbered `01`–`17`.
+When something in a handoff turns out to be durable, it should be promoted into
+a numbered doc and the handoff left alone as history.
+
+Read a handoff for **context and dead ends**. Read the numbered docs for **what
+is true now**.
+
+| Session | Subject |
+| --- | --- |
+| [2026-08-25-stage-a.md](2026-08-25-stage-a.md) | Decoding the legacy blueprints, encoding the design chart, and four failed Stage A formulations |
