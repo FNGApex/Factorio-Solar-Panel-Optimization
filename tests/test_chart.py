@@ -97,16 +97,24 @@ def test_the_author_charted_5_to_10_substations(permanent):
     assert substation_window(permanent) == range(5, 11)
 
 
-def test_the_substation_floor_is_load_bearing(permanent):
-    """Without it the chart claims 8358 kW for a permanent-roboport tile.
+def test_the_reach_bounds_replace_the_substation_floor(permanent):
+    """The chart used to need the author's >=5 substation floor to stay honest.
 
-    At zero substations 199 panels and 169 accumulators leave 17 spare and the
-    arithmetic reports 8358 kW - but no network exists to power any of it. The
-    chart scores power and area; the >=5 floor is what keeps it honest.
+    At zero substations, 199 panels and 169 accumulators leave 17 spare tiles
+    and the arithmetic reports 8358 kW - for a network of 17 medium poles and
+    nothing else, which cannot reach the whole tile. The floor was a heuristic
+    that hid that cell.
+
+    The reach bounds refute it outright now, so the chart is honest over the
+    full substation axis rather than only over the author's window. 17 tiles is
+    below the 21-tile area floor.
     """
+    zero_substations = cell(permanent, 199, 0)
+    assert zero_substations.spare_tiles == 17
+    assert zero_substations.verdict is Verdict.IMPOSSIBLE_REACH
+
     unbounded = viable(chart(permanent, range(196, 201), range(0, 11)))
-    assert float(unbounded[0].power_kw) == pytest.approx(8358.0)
-    assert unbounded[0].substations == 0
+    assert float(unbounded[0].power_kw) == pytest.approx(8316.0)
 
     charted = viable(chart(permanent, range(196, 201),
                            substation_window(permanent)))
@@ -121,10 +129,26 @@ def test_the_two_routes_above_8316(replaced):
 
 
 def test_verdict_thresholds(permanent):
+    """The spare-tile thresholds, on cells the reach bounds do not refute.
+
+    A cell can fail both a threshold and a bound; where it does, the bound wins
+    because it is a proof and the threshold is the author's rule of thumb. The
+    thresholds themselves are unchanged, so this reads them off cells that
+    clear the bounds.
+    """
     spare_to_verdict = {}
     for c in chart(permanent, panel_window(permanent), range(0, 10)):
+        if c.verdict is Verdict.IMPOSSIBLE_REACH:
+            continue
         spare_to_verdict.setdefault(c.spare_tiles, c.verdict)
     assert spare_to_verdict[1] is Verdict.IMPOSSIBLE
-    assert spare_to_verdict[3] is Verdict.RED_HERRING
     assert spare_to_verdict[6] is Verdict.TIGHT
     assert spare_to_verdict[14] is Verdict.DOABLE
+
+    # 3 spare tiles is a red herring only where the network can reach at all
+    red_herrings = [c for c in chart(permanent, panel_window(permanent),
+                                     range(0, 10))
+                    if c.spare_tiles == 3]
+    assert red_herrings
+    assert all(c.verdict in (Verdict.RED_HERRING, Verdict.IMPOSSIBLE_REACH)
+               for c in red_herrings)

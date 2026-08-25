@@ -60,6 +60,10 @@ class Verdict(str, Enum):
     here might be just red herrings which cannot exist in practice."
     Heuristic."""
 
+    IMPOSSIBLE_REACH = "impossible (reach bound)"
+    """Fewer network tiles than the reach rule can possibly need. PROVEN, not
+    guessed - see ``reach_floor``."""
+
     IMPOSSIBLE = "impossible (parity)"
     """Exactly 1 spare tile. PROVEN, not guessed: colour the grid in a repeating
     4-colour pattern. Accumulators, substations and roboports have even (2x2 or
@@ -111,6 +115,96 @@ class Cell:
         )
 
 
+def reach_floor(config) -> int:
+    """The fewest network tiles that could possibly satisfy the reach rule.
+
+    Every tile must lie in some distributor's placement window, so the windows
+    must cover the whole tile. A union is never larger than the sum, which
+    gives a bound that needs no search:
+
+        network_tiles * (best coverage per tile spent)  >=  area
+
+    The striking part is that both distributors buy exactly the same coverage
+    per tile spent on this grid. A substation occupies 4 tiles and reaches a
+    22x22 window - 484/4 = 121 per tile - and a medium pole occupies 1 tile and
+    reaches 11x11 - 121/1 = 121. So the bound does not depend on the
+    composition at all, only on the tile count:
+
+        50x50:  ceil(2500 / 121) = 21 network tiles
+
+    It refutes the two best-looking cells above the author's answer. At normal
+    quality with a replaced roboport, 200 panels at 4 or 5 substations leave 20
+    network tiles - one short of the floor - so the 8400 kW those cells advertise
+    is unreachable, proven rather than guessed.
+
+    It does NOT refute the whole row. 200 panels at 6 substations leaves 24
+    tiles, clears the floor, and is worth 8382.9 kW - above the 8358 the author
+    published. The author's own heuristic calls that a red herring for having
+    fewer than five spare tiles; the heuristic is not a proof.
+
+    Necessary, not sufficient: it counts area and ignores where the windows
+    actually fall.
+    """
+    from .network import placement_window
+
+    best = 0
+    for spec in (config.substation, config.medium_pole):
+        low, high = placement_window(config, spec)
+        window = (high - low + 1) ** 2
+        best = max(best, window / spec.size ** 2)
+    return ceil(config.area / best)
+
+
+def axis_span_floor(config) -> int:
+    """The total window width the reach rule needs, summed over distributors.
+
+    Sharper than ``reach_floor``, and it comes from looking at one row at a
+    time instead of at the whole area.
+
+    Fix a row. The distributors whose placement window spans that row must
+    between them cover all of its columns, and a distributor with a window of
+    side w covers exactly w columns of it. The widest window on this grid is 22
+    against 50 columns, so no two distributors can finish a row: at least
+    ``ceil(cols / w_max)`` of them must span every row.
+
+    Count the (row, distributor) incidences both ways. A distributor with a
+    window of side w spans w rows, so the incidences available are the sum of
+    the widths; the incidences required are ``rows * ceil(cols / w_max)``.
+    Hence
+
+        sum of window widths  >=  rows * ceil(cols / w_max)
+
+    On 50x50 that is 150, and it is what kills the last cell standing above the
+    published answer. 200 panels at 6 substations clears the area bound with 24
+    tiles, but 6 windows of width 22 supply only 132 incidences against 150
+    required - so six substations cannot cover the tile no matter where they
+    are put, and the 8382.9 kW that cell advertises is unreachable.
+
+    Necessary, not sufficient: it still ignores where the windows fall.
+    """
+    from .network import placement_window
+
+    widths = []
+    for spec in (config.substation, config.medium_pole):
+        low, high = placement_window(config, spec)
+        widths.append(high - low + 1)
+    widest = max(widths)
+    return max(config.rows * ceil(config.cols / widest),
+               config.cols * ceil(config.rows / widest))
+
+
+def window_span(config, substations: int, poles: int) -> int:
+    """Total window width the given composition supplies."""
+    from .network import placement_window
+
+    total = 0
+    for count, spec in ((substations, config.substation),
+                        (poles, config.medium_pole)):
+        low, high = placement_window(config, spec)
+        total += count * (high - low + 1)
+    return total
+
+
 def _verdict(spare: int) -> Verdict:
     if spare < 0:
         return Verdict.NO_FIT
@@ -121,6 +215,26 @@ def _verdict(spare: int) -> Verdict:
     if spare >= 5:
         return Verdict.TIGHT
     return Verdict.RED_HERRING
+
+
+def _full_verdict(config, substations: int, spare: int,
+                  network_tiles: int) -> Verdict:
+    """The spare-tile verdict, then the reach bounds.
+
+    Order matters only for reporting. A cell can fail the parity theorem AND a
+    reach bound, and both are proofs, but parity is the older and more specific
+    statement so it keeps the name it had. The reach bounds are consulted where
+    the spare-tile rule would otherwise return one of the author's heuristics,
+    which is exactly where a proof is worth having.
+    """
+    verdict = _verdict(spare)
+    if verdict in (Verdict.NO_FIT, Verdict.IMPOSSIBLE):
+        return verdict
+    if (network_tiles < reach_floor(config)
+            or window_span(config, substations, spare)
+            < axis_span_floor(config)):
+        return Verdict.IMPOSSIBLE_REACH
+    return verdict
 
 
 def cell(config, panels: int, substations: int) -> Cell:
@@ -159,7 +273,8 @@ def cell(config, panels: int, substations: int) -> Cell:
         spare_tiles=spare,
         network_tiles=substations * substation_area + spare,
         power_kw=min(generated, stored),
-        verdict=_verdict(spare),
+        verdict=_full_verdict(config, substations, spare,
+                              substations * substation_area + spare),
         _panel_bound=generated <= stored,
     )
 

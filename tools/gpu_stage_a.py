@@ -366,6 +366,9 @@ def _colour_defect(poles):
     docs/02-model.md 2.7: an exact cover forces (m0 - m3) and (m1 - m2) to be
     multiples of 3, where mk counts poles on colour k = 2*(row%2) + (col%2).
     """
+    if poles.shape[1] == 0:
+        # a cell can afford no poles at all, and no poles means no imbalance
+        return torch.zeros(poles.shape[0], device=poles.device)
     colour = 2 * (poles[..., 0] % 2) + (poles[..., 1] % 2)
     counts = torch.stack([(colour == k).sum(1) for k in range(4)], dim=1)
     first = (counts[:, 0] - counts[:, 3]) % 3
@@ -397,6 +400,8 @@ def admissible_patterns(poles_count):
 
 def colour_slots(patterns, batch, device, generator):
     """One colour per pole slot per chain, drawn from the admissible list."""
+    if not patterns or sum(patterns[0]) == 0:
+        return torch.zeros(batch, 0, dtype=torch.long, device=device)
     table = torch.tensor(patterns, device=device)
     picked = table[torch.randint(len(patterns), (batch,), device=device,
                                  generator=generator)]
@@ -514,15 +519,22 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
     cycle = max(1, steps // max(1, cycles))
     for step in range(steps):
         heat = temperature * (1.0 - (step % cycle) / cycle) + 0.05
+        # A cell can spend its whole network budget on substations - the
+        # 200-panel, 6-substation cell has no poles at all - so the split has
+        # to cope with an empty pole set rather than assume one exists.
         move_pole = torch.rand(batch, device=geometry.device,
                                generator=generator) < (
-            poles_count / (poles_count + subs_count))
+            poles_count / (poles_count + subs_count)) if poles_count else \
+            torch.zeros(batch, dtype=torch.bool, device=geometry.device)
 
         new_subs, new_poles = subs.clone(), poles.clone()
         sub_slot = torch.randint(subs_count, (batch,), device=geometry.device,
                                  generator=generator)
-        pole_slot = torch.randint(poles_count, (batch,), device=geometry.device,
-                                  generator=generator)
+        pole_slot = (torch.randint(poles_count, (batch,),
+                                   device=geometry.device,
+                                   generator=generator) if poles_count
+                     else torch.zeros(batch, dtype=torch.long,
+                                      device=geometry.device))
         rows = torch.arange(batch, device=geometry.device)
 
         # Two move kinds. A teleport draws a fresh legal position anywhere -
@@ -549,22 +561,23 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
         sub_ok = geometry.legal_sub_mask[sub_flat]
         sub_move = torch.where(sub_ok[:, None], sub_move, subs[rows, sub_slot])
 
-        pole_far = draw_pole(geometry, slots, rows, pole_slot, generator)
-        pole_far = torch.stack([pole_far // geometry.cols,
-                                pole_far % geometry.cols], dim=-1)
-        # doubled offsets: two tiles on an axis is the same colour, so a
-        # jitter cannot break the pattern the chain committed to
-        pole_near = poles[rows, pole_slot] + 2 * offsets[:, 1]
-        pole_near[:, 0] %= geometry.rows
-        pole_near[:, 1] %= geometry.cols
-        pole_move = torch.where(local[:, None], pole_near, pole_far)
-        pole_flat = pole_move[:, 0] * geometry.cols + pole_move[:, 1]
-        pole_ok = geometry.legal_pole_mask[pole_flat]
-        pole_move = torch.where(pole_ok[:, None], pole_move,
-                                poles[rows, pole_slot])
+        if poles_count:
+            pole_far = draw_pole(geometry, slots, rows, pole_slot, generator)
+            pole_far = torch.stack([pole_far // geometry.cols,
+                                    pole_far % geometry.cols], dim=-1)
+            # doubled offsets: two tiles on an axis is the same colour, so a
+            # jitter cannot break the pattern the chain committed to
+            pole_near = poles[rows, pole_slot] + 2 * offsets[:, 1]
+            pole_near[:, 0] %= geometry.rows
+            pole_near[:, 1] %= geometry.cols
+            pole_move = torch.where(local[:, None], pole_near, pole_far)
+            pole_flat = pole_move[:, 0] * geometry.cols + pole_move[:, 1]
+            pole_ok = geometry.legal_pole_mask[pole_flat]
+            pole_move = torch.where(pole_ok[:, None], pole_move,
+                                    poles[rows, pole_slot])
+            new_poles[rows, pole_slot] = pole_move
 
         new_subs[rows, sub_slot] = sub_move
-        new_poles[rows, pole_slot] = pole_move
         new_subs = torch.where(move_pole[:, None, None], subs, new_subs)
         new_poles = torch.where(move_pole[:, None, None], new_poles, poles)
 
@@ -591,12 +604,25 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
             # feasible region and makes every network cost that again; moving
             # two poles keeps the chain in the neighbourhood, where valid
             # networks are dense, and still guarantees a different one.
-            kick = torch.randint(poles_count, (len(hits), 2),
-                                 device=geometry.device, generator=generator)
-            for column in range(2):
-                fresh = draw_pole(geometry, slots, hits, kick[:, column],
-                                  generator)
-                poles[hits, kick[:, column]] = torch.stack(
+            if poles_count:
+                kick = torch.randint(poles_count, (len(hits), 2),
+                                     device=geometry.device,
+                                     generator=generator)
+                for column in range(2):
+                    fresh = draw_pole(geometry, slots, hits, kick[:, column],
+                                      generator)
+                    poles[hits, kick[:, column]] = torch.stack(
+                        [fresh // geometry.cols, fresh % geometry.cols],
+                        dim=-1)
+            else:
+                # nothing to kick but the substations
+                kick = torch.randint(subs_count, (len(hits),),
+                                     device=geometry.device,
+                                     generator=generator)
+                fresh = geometry.legal_sub[torch.randint(
+                    len(geometry.legal_sub), (len(hits),),
+                    device=geometry.device, generator=generator)]
+                subs[hits, kick] = torch.stack(
                     [fresh // geometry.cols, fresh % geometry.cols], dim=-1)
             score[hits] = violations(subs[hits], poles[hits], geometry)
 

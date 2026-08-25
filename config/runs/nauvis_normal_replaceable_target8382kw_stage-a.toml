@@ -1,0 +1,59 @@
+# Stage A for a cell ABOVE the published answer.
+#
+#   200 panels, 6 substations -> 165 accumulators + 4 credited, 0 spare
+#   9*200 + 4*165 + 6*4 + 0 + 16 = 2500  ->  8382.9 kW
+#
+# That is 24.9 kW more than the 8358 kW tile the original author published, and
+# nothing rules it out. The author's chart calls it a "red herring" because it
+# leaves fewer than five spare tiles, but that is a heuristic about how likely a
+# packing is to exist, not a proof that none does - and the two cells above it
+# (200 panels at 4 or 5 substations, advertising 8400 kW) ARE refuted, by the
+# reach bound in chart.reach_floor.
+#
+# The network here is unusual: 6 substations and NO medium poles. Substations
+# and poles buy identical reach per tile spent, so spending everything on
+# substations is not wasteful - it is simply the only composition this cell can
+# afford.
+extends = "../game_data.toml"
+
+[run]
+name = "nauvis_normal_replaceable_target8382kw_stage-a"
+allow_unverified = false
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "normal"
+accumulator = "normal"
+substation  = "normal"
+medium_pole = "normal"
+roboport    = "normal"
+
+[roboports]
+# The 8358 tile's asterisk lives here. Its roboport is TEMPORARY: it is only
+# needed while the farm builds itself, after which its 16 tiles are refilled
+# with exactly 4 accumulators (4 x 2x2 = 16). Credit it as 4 accumulators and
+# the tile is worth 8358 kW; leave it in place and 165 accumulators cannot
+# carry 199 panels overnight, so the same layout is worth only 8184.5 kW -
+# LESS than the 8316 tile. See legacy/blueprints/README.md.
+accumulator_substitution = 4.0
+positions = [[23, 23]]
+
+[network]
+mode = "reach"
+panels = 200
+substations = 6
+corners = false
+max_depth = 0
+seconds = 600.0
+workers = 12
+max_rounds = 400
+
+[solver]
+backend = "cpsat"
+workers = 12
+time_limit_s = 1800.0
+log = false

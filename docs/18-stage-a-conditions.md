@@ -14,6 +14,74 @@ networks a local search proposes.
 
 ---
 
+## 18.0 Two bounds that need no network at all
+
+Before asking where the distributors go, ask whether the tile count could ever
+suffice. Both bounds below are counting arguments over the chart cell alone, so
+they cost nothing and refute cells outright.
+
+**The area bound.** Every tile must lie in some distributor's placement window,
+and a union is never larger than a sum:
+
+```text
+network_tiles * (coverage per tile spent)  >=  area
+```
+
+On this grid both distributors buy *exactly* the same coverage per tile spent -
+a substation occupies 4 tiles and reaches 22x22 (484/4 = 121), a medium pole
+occupies 1 and reaches 11x11 (121/1 = 121) - so the bound does not depend on the
+composition at all:
+
+```text
+50x50:  ceil(2500 / 121) = 21 network tiles
+```
+
+**The span bound.** Sharper, and it comes from looking at one row at a time.
+Fix a row: the distributors whose window spans it must cover all 50 of its
+columns, and a window of side `w` covers exactly `w` of them. The widest window
+is 22, so at least `ceil(50/22) = 3` distributors must span every row. Counting
+(row, distributor) incidences both ways - a window of side `w` spans `w` rows -
+
+```text
+sum of window widths  >=  rows * ceil(cols / w_max)  =  50 * 3  =  150
+```
+
+| composition | span | verdict |
+| --- | ---: | --- |
+| 8316 tile: 5 substations + 10 poles | 220 | clears |
+| 8358 tile: 7 substations + 5 poles | 209 | clears |
+| 200 panels at 6 substations, 0 poles | **132** | **refuted** |
+
+`chart.reach_floor` and `chart.axis_span_floor`.
+
+### The consequence: 8358 kW is the ceiling for normal quality
+
+Every chart cell worth more than 8358 kW on a 50x50 normal-quality tile fails
+one of these two bounds, at every substation count:
+
+```text
+8442.0 kW  201p 1s   net  7   impossible (reach bound)
+8432.5 kW  201p 2s   net 11   impossible (reach bound)
+8400.0 kW  200p 1..5s net 20  impossible (reach bound)
+8382.9 kW  200p 6s   net 24   impossible (reach bound)   <- cleared the area
+8382.9 kW  201p 3s   net 15   impossible (reach bound)      bound, not the span
+8358.0 kW  199p 1..7s net 33  doable / tight
+```
+
+The previous session proved Stage B optimal *given* the 8358 network. These
+bounds close the other half: no cell above it is reachable by any network, so
+**8358.0 kW is the maximum a 50x50 normal-quality tile with a replaced roboport
+can produce.** The author's answer is optimal over the whole design space, not
+only for the network they found.
+
+The 8382.9 kW cell is the one that makes the span bound worth having. It clears
+the area bound with 24 tiles and the author's chart calls it only a "red
+herring" - a heuristic about five spare tiles, not a proof. It was found while
+looking for a cell above the published answer, and the GPU search stalled on it
+at exactly 112 unreachable tiles before the bound explained why.
+
+---
+
 ## 18.1 The four original rules
 
 These come from the placement-reach formulation in
