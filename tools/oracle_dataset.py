@@ -245,6 +245,83 @@ def nudge(config, network, span, rng):
     return ([tuple(x) for x in substations], [tuple(x) for x in poles])
 
 
+def neighbours(config, network, radius):
+    """Every network one distributor-move away, out to `radius` tiles.
+
+    Enumeration, not sampling. The neighbourhood of a network is small - 15
+    distributors times the moves within a radius - and the cheap conditions
+    reject most of it for nothing, so drawing at random only re-tests the same
+    candidates while missing others. At radius 3 this is 720 candidates per
+    network, of which a handful survive to reach the oracle.
+    """
+    substations, poles = network
+    offsets = [(dr, dc)
+               for dr in range(-radius, radius + 1)
+               for dc in range(-radius, radius + 1)
+               if (dr, dc) != (0, 0)]
+    for index in range(len(substations) + len(poles)):
+        for delta_row, delta_column in offsets:
+            moved_subs = list(substations)
+            moved_poles = list(poles)
+            target = moved_subs if index < len(substations) else moved_poles
+            slot = index if index < len(substations) else index - len(substations)
+            row, column = target[slot]
+            target[slot] = ((row + delta_row) % config.rows,
+                            (column + delta_column) % config.cols)
+            yield (tuple(moved_subs), tuple(moved_poles))
+
+
+def explore(config, config_path, seeds, *, radius, rounds, seconds, workers,
+            handle, mode="packs"):
+    """Breadth-first search of the packable set.
+
+    Every network the oracle accepts joins the frontier and has its own
+    neighbourhood enumerated in turn. Unlike the random walk this terminates
+    with an answer: either the frontier stops growing, in which case the
+    packable component around the seed has been mapped exactly, or it keeps
+    growing, in which case there is a manifold worth following.
+    """
+    frontier = list(seeds)
+    known = {(tuple(a), tuple(b)) for a, b in frontier}
+    packable = list(frontier)
+    tally = {True: 0, False: 0, None: 0}
+    for depth in range(rounds):
+        jobs = []
+        for network in frontier:
+            for candidate in neighbours(config, network, radius):
+                if candidate in known:
+                    continue
+                known.add(candidate)
+                ok, _ = exact_conditions(config, candidate[0], candidate[1])
+                if ok:
+                    jobs.append((list(candidate[0]), list(candidate[1]),
+                                 seconds))
+        if not jobs:
+            print(f"  depth {depth + 1}: no unseen neighbour survives the "
+                  f"conditions; the component is mapped")
+            break
+        found = []
+        with ProcessPoolExecutor(max_workers=workers, initializer=_setup,
+                                 initargs=(config_path, mode)) as pool:
+            for row in pool.map(_label, jobs, chunksize=4):
+                tally[row.get("packs")] += 1
+                handle.write(json.dumps(row) + "\n")
+                if row.get("packs"):
+                    found.append(([tuple(x) for x in row["substations"]],
+                                  [tuple(x) for x in row["medium_poles"]]))
+        handle.flush()
+        packable.extend(found)
+        print(f"  depth {depth + 1}: {len(jobs)} candidate(s) reached the "
+              f"oracle, {len(found)} pack, {len(packable)} known packable",
+              flush=True)
+        if not found:
+            print("  frontier is closed: no neighbour of any packable network "
+                  "packs")
+            break
+        frontier = found
+    return tally, packable
+
+
 def grow(config, config_path, seeds, *, rounds, samples, span, moves, seconds,
          workers, rng, handle, mode="packs"):
     """Expand outwards from every network found to pack, round by round.
@@ -322,6 +399,13 @@ def main(argv=None) -> int:
                              "cell; 'capacity' asks how much power the "
                              "network can host, which is the label that "
                              "carries a gradient")
+    parser.add_argument("--explore", type=int, default=0, metavar="RADIUS",
+                        help="breadth-first search of the packable set: "
+                             "enumerate every single-distributor move within "
+                             "this radius, oracle the survivors, repeat from "
+                             "whatever packs")
+    parser.add_argument("--depth", type=int, default=6,
+                        help="how many breadth-first rounds to allow")
     parser.add_argument("--grow", type=int, default=0, metavar="ROUNDS",
                         help="expand outwards from every packable network "
                              "found, this many rounds")
@@ -333,6 +417,33 @@ def main(argv=None) -> int:
     cell = chartmod.cell(config, int(settings["panels"]),
                          int(settings["substations"]))
     rng = random.Random(args.rng)
+
+    if args.explore:
+        base = [LEGACY[args.seed or "legacy"]]
+        if args.networks:
+            data = json.loads(args.networks.read_text())
+            base += [([tuple(x) for x in net["substations"]],
+                      [tuple(x) for x in net["medium_poles"]])
+                     for net in data["networks"]]
+        print(f"cell        {cell.describe()}")
+        print(f"seeds       {len(base)}")
+        print(f"radius      {args.explore}, up to {args.depth} round(s)\n",
+              flush=True)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        started = time.perf_counter()
+        with args.out.open("w") as handle:
+            tally, packable = explore(config, args.config, base,
+                                      radius=args.explore, rounds=args.depth,
+                                      seconds=args.seconds,
+                                      workers=args.workers, handle=handle,
+                                      mode=args.mode)
+        total = sum(tally.values())
+        print(f"\nlabelled    {total} network(s) in "
+              f"{time.perf_counter() - started:.1f}s")
+        print(f"packable    {len(packable)} known, {len(packable) - len(base)} "
+              f"new")
+        print(f"written     {args.out}")
+        return 0
 
     if args.grow:
         base = [LEGACY[args.seed or "legacy"]]

@@ -443,8 +443,49 @@ def draw_pole(geometry, slots, rows, slot_index, generator):
     return picked
 
 
+def seed_state(geometry, networks, batch, subs_count, poles_count, device):
+    """Fill the chains from networks already known to be good.
+
+    The walk measurement is the reason this exists. Among neighbours of a
+    network that packs, roughly half of those satisfying every stated condition
+    pack too; among networks drawn from anywhere on the board, none of 60 did.
+    Annealing from noise is therefore looking for a needle, and annealing from a
+    known network is walking a manifold that demonstrably has neighbours.
+    """
+    subs = torch.zeros(batch, subs_count, 2, dtype=torch.long, device=device)
+    poles = torch.zeros(batch, poles_count, 2, dtype=torch.long, device=device)
+    for index in range(batch):
+        substations, medium = networks[index % len(networks)]
+        subs[index] = torch.tensor(substations[:subs_count], device=device)
+        poles[index] = torch.tensor(medium[:poles_count], device=device)
+    slots = 2 * (poles[..., 0] % 2) + (poles[..., 1] % 2)
+    return subs, poles, slots
+
+
+def load_seeds(path, subs_count, poles_count):
+    """Networks from a gpu_stage_a.py file or an oracle_dataset.py JSONL.
+
+    From a JSONL only the rows the oracle accepted are taken - seeding from a
+    refuted network would defeat the point.
+    """
+    text = Path(path).read_text()
+    networks = []
+    if text.lstrip().startswith("{") and '"networks"' in text[:2000]:
+        rows = json.loads(text)["networks"]
+    else:
+        rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+        rows = [r for r in rows if r.get("packs") or (r.get("power_kw") or 0) > 0]
+    for row in rows:
+        substations = [tuple(x) for x in row["substations"]]
+        poles = [tuple(x) for x in row["medium_poles"]]
+        if len(substations) == subs_count and len(poles) == poles_count:
+            networks.append((substations, poles))
+    return networks
+
+
 def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
-           temperature, cycles=8, jitter=0.7, span=4, report=None):
+           temperature, cycles=8, jitter=0.7, span=4, report=None,
+           seeds=None):
     """Parallel annealing: every chain moves one distributor per step.
 
     Distributor placement is a SET, so there is no ordering to respect and no
@@ -453,10 +494,14 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
     """
     generator = torch.Generator(device=geometry.device)
     generator.manual_seed(seed)
-    patterns = admissible_patterns(poles_count)
-    slots = colour_slots(patterns, batch, geometry.device, generator)
-    subs, poles = sample(geometry, batch, subs_count, poles_count, generator,
-                         slots)
+    if seeds:
+        subs, poles, slots = seed_state(geometry, seeds, batch, subs_count,
+                                        poles_count, geometry.device)
+    else:
+        patterns = admissible_patterns(poles_count)
+        slots = colour_slots(patterns, batch, geometry.device, generator)
+        subs, poles = sample(geometry, batch, subs_count, poles_count,
+                             generator, slots)
     score = violations(subs, poles, geometry)
     best = score.clone()
     solved = []
@@ -630,6 +675,11 @@ def main(argv=None) -> int:
                         help="how far a nudge may move an object")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--device", default="cuda")
+    parser.add_argument("--seeds", type=Path, default=None,
+                        help="start every chain from one of these networks "
+                             "instead of from a random board; takes a "
+                             "gpu_stage_a.py file or an oracle_dataset.py "
+                             "JSONL, from which only accepted rows are used")
     parser.add_argument("--report", type=int, default=250)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -650,14 +700,19 @@ def main(argv=None) -> int:
     print(f"composition  {cell.substations} substations + {cell.spare_tiles} poles")
     print(f"device       {device} "
           f"({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'cpu'})")
-    print(f"chains       {args.batch}, {args.steps} steps\n")
+    print(f"chains       {args.batch}, {args.steps} steps")
+    if args.seeds:
+        print(f"seeded from  {args.seeds}")
+    print(flush=True)
 
     started = time.perf_counter()
     solved, best = anneal(
         geometry, batch=args.batch, steps=args.steps,
         subs_count=cell.substations, poles_count=cell.spare_tiles,
         seed=args.seed, temperature=args.temperature, cycles=args.cycles,
-        jitter=args.jitter, span=args.span, report=args.report)
+        jitter=args.jitter, span=args.span, report=args.report,
+        seeds=load_seeds(args.seeds, cell.substations, cell.spare_tiles)
+        if args.seeds else None)
     elapsed = time.perf_counter() - started
 
     print(f"\nsearch       {args.batch * args.steps / elapsed / 1e6:.2f}M "

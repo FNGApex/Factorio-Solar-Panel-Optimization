@@ -74,27 +74,59 @@ Of the first 20 refusals: 8 had a tile no building could cover (now a GPU term),
 ### The measurement that matters
 
 A walk outwards from the network known to pack — move ONE distributor by at most
-2 tiles, 400 samples:
+2 tiles. 400 draws produced 245 distinct networks:
 
 | outcome | count |
 | --- | ---: |
-| refuted by a cheap condition before any solve | 366 |
-| reached the oracle | 35 |
-| **packed** | **17** |
-| proved infeasible | 18 |
+| refuted by a cheap condition before any solve | 233 |
+| reached the oracle | 12 (11 of them new) |
+| **packed** | **2 of the 11 new** |
 
-Roughly **half** of the neighbours that satisfy every condition we can state
-actually pack — against **none** of 60 networks drawn from the whole board.
+About **one in six** of the novel neighbours that satisfy every condition we can
+state also packs — against **none** of 60 networks drawn from the whole board.
+
+> An earlier version of this file said "roughly half". That counted duplicate
+> rows: a nudge that draws offset (0,0) returns the seed unchanged, and the seed
+> packs every time it is drawn. On distinct networks the figure is 2 of 11.
 
 Two genuinely new packable networks fell out of it, both moving the pole at
 (6,30) to (8,30) or (4,30). Growing outwards from those reached a frontier of
 three and stopped, so the packable set around the legacy tile is small but not a
 single point.
 
-**Read this as: the conditions are nearly sufficient locally, and the space is
-globally sparse.** The missing structure is global. A generator that samples the
-whole board is looking for a needle; one that walks the packable manifold is
-not.
+**Read this as: the conditions are nearly sufficient only very locally, and the
+space is globally sparse.** The missing structure is global.
+
+Seeding the GPU search from the three packable networks confirmed the "very"
+in that sentence. It raised the generator's yield about tenfold - 92 verified
+networks in 61 s against 22-60 in 370 s from noise - and produced **no new
+packable network at all**: the three it reported were the seeds themselves. Once
+every stated condition is satisfied the score is flat, so the annealer wanders
+freely across the valid set and leaves the packable neighbourhood within a few
+hundred steps. Proximity is the whole asset, and an unguided search spends it
+immediately.
+
+### The cell is rigid, and that is the session's real finding
+
+Enumerating the neighbourhood instead of sampling it settled the question the
+walk only hinted at.
+
+| search | distinct networks reaching the oracle | new packable |
+| --- | ---: | ---: |
+| every single move within radius 3 | 15 | 2 |
+| every single move within radius 6 | 15 | 2 |
+| 1 475 two-move teleports | 22 | 0 |
+| 60 GPU networks from a random board | 60 | 0 |
+| 89 GPU networks seeded then drifted | 89 | 0 |
+
+Both enumerations close at depth 2. The packable set around the legacy tile is
+**exactly three networks** - the original and the pole at (6,30) shifted to
+(4,30) or (8,30).
+
+Note the second column of the first two rows: at radius 6 there are 2 520
+possible single moves and **15** of them survive the cheap conditions. The
+configuration is close to rigid, and the conditions make that visible without a
+single solve.
 
 ---
 
@@ -157,10 +189,13 @@ written.
    That comparison is the experiment that says whether the surrogate has learned
    anything the conditions do not already state.
 
-2. **Seed the search from packable networks instead of from noise.** This is the
-   direct consequence of the walk measurement and is probably worth more than
-   any refinement of the scorer: initialise chains from known packable networks
-   and let them wander, rather than annealing from random boards.
+2. **Enumerate the neighbourhood exhaustively rather than sampling it.** Seeded
+   annealing was tried and does not work, for the reason above. The
+   neighbourhood of a packable network is small enough to enumerate outright -
+   every single-distributor move within a few tiles is a few hundred candidates,
+   the cheap conditions cut that to a handful, and the oracle settles each in
+   0.03 s. That is a breadth-first search of the packable set rather than a
+   random walk across the valid one.
 
 3. **Find what presolve sees.** Twelve of twenty refused networks were
    `INFEASIBLE` in under 0.1 s with no uncoverable tile. There is a cheap

@@ -171,20 +171,24 @@ the exact oracle:
 ```
 
 **Networks one small move from a network known to pack** — a walk from the
-decoded 8316 network, moving one distributor by at most 2 tiles, 400 samples:
+decoded 8316 network, moving one distributor by at most 2 tiles, 400 draws
+yielding 245 distinct networks:
 
 ```text
-366  refuted by a cheap condition before any solve
-       209 reach, 117 periodic, 40 colour
- 35  reached the oracle
- 17  PACK
- 18  proved infeasible
+233  refuted by a cheap condition before any solve
+       reach, then periodic, then colour, in that order of frequency
+ 12  reached the oracle (11 of them new)
+  2  of the 11 new ones PACK
 ```
 
-So among neighbours that satisfy every condition stated here, roughly **half**
-pack — against **none** of the networks drawn from the whole board. The
-conditions are nearly sufficient locally and the space is globally sparse, which
-says the missing structure is global rather than local.
+So roughly **one in six** of the novel neighbours that satisfy every condition
+stated here also packs — against **none** of 60 networks drawn from the whole
+board, and none of 89 networks reached by letting a search wander 2500 steps
+from a packable start.
+
+The conditions are therefore nearly sufficient only very locally, and the space
+is globally sparse: the missing structure is global rather than local, and
+proximity to a known answer is worth more than any amount of sampling.
 
 That is the case for a learned filter: see
 [`tools/gpu_packability.py`](../tools/gpu_packability.py), which predicts a
@@ -193,7 +197,44 @@ false almost everywhere and carries no gradient.
 
 ---
 
-## 18.6 What is still missing
+## 18.6 The cell is rigid
+
+Breadth-first search of the packable set, starting from the decoded 8316
+network. Every single-distributor move within a radius is enumerated - not
+sampled - the cheap conditions filter it, and the oracle settles every survivor.
+
+| radius | moves enumerated | survive the conditions | pack |
+| ---: | ---: | ---: | ---: |
+| 3 | 720 | 15 | 2 |
+| 6 | 2 520 | 15 | 2 |
+
+Both close at depth 2: no neighbour of any packable network packs. Two
+simultaneous teleports do no better - 1 475 distinct two-move networks, 22
+reached the oracle, and the only ones that pack are the same two.
+
+So the packable set around the legacy tile is **exactly three networks**: the
+original, and the pole at (6,30) moved to (4,30) or (8,30). One pole sliding
+along one column is the entire freedom the cell allows.
+
+The conditions are what make this measurable. Of 2 520 possible single moves at
+radius 6, **15** survive them - moving any distributor almost always breaks
+reach or the periodic certificate. The configuration is nearly rigid, and the
+conditions expose that rigidity cheaply.
+
+Consequences worth stating plainly:
+
+* **Local search cannot find new packable networks for this cell.** There is
+  nothing within two moves to find. Every method that walks - annealing from
+  noise, annealing seeded from the answer, random perturbation - has now been
+  measured doing exactly nothing.
+* **A learned packability classifier has almost no positives to learn from.**
+  This is why the surrogate predicts capacity instead.
+* **Whatever else packs, if anything does, is far away.** Finding it is a
+  global search or a proof, not a walk.
+
+---
+
+## 18.7 What is still missing
 
 Nothing here explains why a network that satisfies all of §18.1–18.4 fails. Of
 the first 20 refusals, 12 were presolve `INFEASIBLE` with no uncoverable tile —
