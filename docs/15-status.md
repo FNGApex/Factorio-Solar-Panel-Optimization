@@ -8,8 +8,8 @@ Where the work stands, what is proven, what is open, and what to run next.
 | --- | --- | --- | --- | --- | --- |
 | original project | 50x50 | normal | 8 316 kW | 3.3264 | published reference |
 | `nauvis_normal_permanent_8316kw` | 50x50 | normal | 8 316 kW | 3.3264 | reproduces the original model exactly (tested), and **proven optimal** over the original tile's own network — 337.6 s, 24 workers, 2026-08-25 |
-| `nauvis_normal_permanent_8316kw_invented` | 50x50 | normal | 8 316 kW | 3.3264 | this project's own network — 198p 7s 2 poles, PERMANENT roboport, 2500/2500 exact cover, zero shared distributor positions with the published tile |
-| `nauvis_normal_replaceable_8358kw_invented` | 50x50 | normal | 8 358 kW | 3.3432 | this project's own network — 199p 7s 5 poles, **PROVEN the ceiling for normal quality with a replaced roboport** (§15.2), 2500/2500 exact cover |
+| `nauvis_normal_permanent_8316kw_invented` | 50x50 | normal | 8 316 kW | 3.3264 | TILED ONLY (3 grids standalone) — this project's own network — 198p 7s 2 poles, PERMANENT roboport, 2500/2500 exact cover, zero shared distributor positions with the published tile |
+| `nauvis_normal_replaceable_8358kw_invented` | 50x50 | normal | 8 358 kW | 3.3432 | TILED ONLY (4 grids standalone) — this project's own network — 199p 7s 5 poles, **PROVEN the ceiling for normal quality with a replaced roboport** (§15.2), 2500/2500 exact cover |
 | `nauvis_legendary_permanent_24885kw` | 50x50 | legendary | 24 885 kW | 9.9540 | verified in game |
 | **`nauvis_legendary_replaceable_25000kw`** | **50x50** | **legendary** | **25 000 kW** | **10.0000** | **best verified, in game** — the arithmetic ceiling, standalone after the two-entity hand fix of 15.9.1 |
 | `nauvis_legendary_replaceable_target25000kw_mixed` | 50x50 | legendary | — | — | INFEASIBLE at 239 panels for its hand-placed network only, see 15.5 |
@@ -47,6 +47,16 @@ is only optimal after the roboport is swapped out asks the player to do
 surgery on every copy, and this one needs no surgery. See §18.6–§18.7 for how
 they were found — trading poles for substations at the same power and tile
 budget turns a nearly-rigid packing into a tractable one.
+
+> **These two are TILED designs, not standalone tiles.** Measured at their
+> literal blueprint coordinates: every building is powered, but the
+> distributors form **three** separate electric grids for the 8316 tile and
+> **four** for the 8358 one when a single copy is pasted with no neighbour. In
+> a field they are one grid, which is what the solver was asked for — Stage A
+> enforced connectivity on the torus, and the wires joining those groups cross
+> the seam. The author's published tiles are one grid either way, so on this
+> axis his are stronger. Moving entities cannot fix it: it is wire topology,
+> not drawing. See `docs/sessions/2026-08-26-standalone.md`.
 
 ## 15.2 What is proven
 

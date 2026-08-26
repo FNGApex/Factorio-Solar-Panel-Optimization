@@ -18,7 +18,9 @@ import base64, json, sys, zlib
 
 # Legendary supply areas. Normal quality is 18 and 7; pass the right pair for
 # whatever tile is being corrected.
-SUPPLY = {'substation': 28, 'medium-electric-pole': 17}
+import os
+SUPPLY = {'substation': int(os.environ.get('SUB_SUPPLY', 28)),
+          'medium-electric-pole': int(os.environ.get('POLE_SUPPLY', 17))}
 SIZE = {'solar-panel': 3, 'accumulator': 2, 'substation': 2,
         'medium-electric-pole': 1, 'roboport': 4}
 GRID = 50

@@ -73,10 +73,11 @@ def _label(job):
     return _judge(job)
 
 
-def _setup(config_path, mode="packs"):
+def _setup(config_path, mode="packs", standalone=False):
     """One config and one cell per worker process, built once."""
     config = cfgmod.load(config_path)
     _STATE["mode"] = mode
+    _STATE["standalone"] = standalone
     settings = config.network
     _STATE["config"] = config
     _STATE["cell"] = chartmod.cell(config, int(settings["panels"]),
@@ -154,9 +155,11 @@ def _judge(job):
 
     # Cover propagation first: a 27 ms proof that refuses 87 of every 87
     # networks the full solve refuses, and has never refused one that packs.
+    standalone = _STATE.get("standalone", False)
     if cpsat.presolve_refutes(config, substations=sub_roots,
                               medium_poles=pole_roots, panels=cell.panels,
-                              accumulators=cell.accumulators):
+                              accumulators=cell.accumulators,
+                              standalone=standalone):
         return {"substations": substations, "medium_poles": poles,
                 "packs": False, "proof": "refuted by cover propagation",
                 "seconds": time.perf_counter() - started}
@@ -164,7 +167,7 @@ def _judge(job):
     try:
         model, _ = cpsat.build_stage_b(
             config, substations=sub_roots, medium_poles=pole_roots,
-            exact_cover=True, standalone=False,
+            exact_cover=True, standalone=standalone,
             fix_panels=cell.panels, fix_accumulators=cell.accumulators)
     except ValueError:
         return {"substations": substations, "medium_poles": poles,
@@ -475,6 +478,10 @@ def main(argv=None) -> int:
                              "much instead of teleporting")
     parser.add_argument("--seconds", type=float, default=20.0)
     parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--standalone", action="store_true",
+                        help="require every building to be powered with no "
+                             "neighbour present - the rule a single pasted "
+                             "copy actually has to satisfy")
     parser.add_argument("--head", type=int, default=0,
                         help="with --networks, label only the first N, which "
                              "is how a ranking's top slice is tested")
@@ -609,7 +616,8 @@ def main(argv=None) -> int:
     refuted = 0
     started = time.perf_counter()
     with ProcessPoolExecutor(max_workers=args.workers, initializer=_setup,
-                             initargs=(args.config, args.mode)) as pool, \
+                             initargs=(args.config, args.mode,
+                                       args.standalone)) as pool, \
             args.out.open("w") as handle:
         for index, row in enumerate(pool.map(_label, jobs, chunksize=4), 1):
             tally[row.get("packs")] += 1

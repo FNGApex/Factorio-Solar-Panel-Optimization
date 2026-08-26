@@ -440,7 +440,8 @@ def solve(config, model, handles, *, workers=None, seconds=None, log=None,
 
 
 def presolve_refutes(config, *, substations, medium_poles, panels,
-                     accumulators, seconds: float = 30.0) -> bool:
+                     accumulators, seconds: float = 30.0,
+                     standalone: bool = False) -> bool:
     """Can cover propagation alone rule this network out? A proof if it can.
 
     docs/18 lists "no uncoverable tile" as a condition: a free tile that admits
@@ -467,12 +468,18 @@ def presolve_refutes(config, *, substations, medium_poles, panels,
     So it is sound as a filter - it has never refused a network that packs -
     and roughly an order of magnitude cheaper than the decision it replaces.
     `False` means "not refuted", never "packs": only a full solve decides.
+
+    ``standalone`` propagates the stricter power rule: a building is judged at
+    the tiles it physically occupies rather than the ones it wraps to. That
+    removes options rather than adding them, so the propagation refuses MORE
+    under it, which is what makes it worth screening with when the search is
+    for a tile that must stand on its own.
     """
     try:
         model, _ = build_stage_b(
             config, substations=tuple(substations),
             medium_poles=tuple(medium_poles), exact_cover=True,
-            standalone=False, fix_panels=panels,
+            standalone=standalone, fix_panels=panels,
             fix_accumulators=accumulators)
     except ValueError:
         # a tile no building can cover: the first step of the same argument

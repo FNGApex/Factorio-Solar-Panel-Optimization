@@ -180,6 +180,16 @@ player to do surgery on every copy of the tile, and this one needs none. See
 `docs/18-stage-a-conditions.md` and `docs/19-packability-hypotheses.md` for
 the full derivation and measurements.
 
+> **These two are TILED designs, not standalone tiles.** Measured at their
+> literal blueprint coordinates: every building is powered, but the
+> distributors form **three** separate electric grids for the 8316 tile and
+> **four** for the 8358 one when a single copy is pasted with no neighbour. In
+> a field they are one grid, which is what the solver was asked for — Stage A
+> enforced connectivity on the torus, and the wires joining those groups cross
+> the seam. The author's published tiles are one grid either way, so on this
+> axis his are stronger. Moving entities cannot fix it: it is wire topology,
+> not drawing. See `docs/sessions/2026-08-26-standalone.md`.
+
 ## Benchmark: from nothing to a tile
 
 **MEASURED**, on the machine below, with `tools/bench_cold_start.py`. Cold means

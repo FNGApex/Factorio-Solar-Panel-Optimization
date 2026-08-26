@@ -19,8 +19,8 @@ is never committed by accident.
 | --- | ---: | --- | --- | --- |
 | `nauvis_legendary_replaceable_25000kw` | 25 000 kW | legendary | replaceable | <https://factoriobin.com/post/svqz2y> |
 | `nauvis_legendary_permanent_24885kw` | 24 885 kW | legendary | permanent | <https://factoriobin.com/post/l7zj6e> |
-| `nauvis_normal_permanent_8316kw_invented` | 8 316 kW | normal | permanent | _pending_ |
-| `nauvis_normal_replaceable_8358kw_invented` | 8 358 kW | normal | replaceable | _pending_ |
+| `nauvis_normal_permanent_8316kw_invented` | 8 316 kW | normal | permanent | _not for release — tiled only_ |
+| `nauvis_normal_replaceable_8358kw_invented` | 8 358 kW | normal | replaceable | _not for release — tiled only_ |
 
 **Which one to build.** `nauvis_legendary_replaceable_25000kw` — 239 legendary
 solar panels, 80 legendary accumulators, 10 legendary medium poles and one
@@ -32,6 +32,11 @@ rather than a solver result.
 
 If you want a tile that keeps its roboport, build
 `nauvis_legendary_permanent_24885kw` instead.
+
+**Do not publish the two `_invented` normal-quality tiles yet.** Every building
+in them is powered, but pasted alone their distributors form three and four
+separate electric grids respectively — they are correct in a field and wrong on
+their own. The author's tiles are one grid either way.
 
 **Which ones are ours.** The legendary tiles and the two `_invented` normal
 tiles were produced by this project. The normal-quality 8316 kW and 8358 kW

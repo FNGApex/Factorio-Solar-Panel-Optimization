@@ -66,7 +66,7 @@ from factorio_solar import network as netmod                # noqa: E402
 
 # --- the rules as kernels --------------------------------------------------
 
-def box_sum(grid, window, rows, cols):
+def box_sum(grid, window, rows, cols, wrap=True):
     """For every tile, how many anchors sit in ``window`` around it.
 
     ``window`` is the package's ``(lo, hi)`` convention: a building at anchor
@@ -86,10 +86,11 @@ def box_sum(grid, window, rows, cols):
     """
     lo, hi = window
     size = hi - lo + 1
-    padded = F.pad(grid, (hi, -lo, 0, 0), mode="circular")
+    mode = "circular" if wrap else "constant"
+    padded = F.pad(grid, (hi, -lo, 0, 0), mode=mode)
     grid = F.conv2d(padded, torch.ones(1, 1, 1, size, device=grid.device,
                                        dtype=grid.dtype))
-    padded = F.pad(grid, (0, 0, hi, -lo), mode="circular")
+    padded = F.pad(grid, (0, 0, hi, -lo), mode=mode)
     return F.conv2d(padded, torch.ones(1, 1, size, 1, device=grid.device,
                                        dtype=grid.dtype))
 
@@ -190,7 +191,7 @@ class Geometry:
         return torch.tensor(legal, dtype=torch.long, device=self.device)
 
 
-def violations(subs, poles, geometry):
+def violations(subs, poles, geometry, wrap=True, standalone=False):
     """Score every candidate network. Zero means it satisfies every rule.
 
     The terms are weighted by how hard they are to repair, not by importance -
@@ -201,22 +202,23 @@ def violations(subs, poles, geometry):
     sub_grid = scatter_grid(subs, rows, cols)
     pole_grid = scatter_grid(poles, rows, cols)
 
-    reach = (box_sum(sub_grid, geometry.sub_reach_window, rows, cols)
-             + box_sum(pole_grid, geometry.pole_reach_window, rows, cols))
+    reach = (box_sum(sub_grid, geometry.sub_reach_window, rows, cols, wrap)
+             + box_sum(pole_grid, geometry.pole_reach_window, rows, cols, wrap))
     unreached = (reach < 0.5).flatten(1).sum(1)
 
     occupancy = (box_sum(sub_grid, geometry.sub_occupy_window, rows, cols)
                  + pole_grid + geometry.reserved)
     overlaps = torch.clamp(occupancy - 1.0, min=0).flatten(1).sum(1)
 
-    holes = _holes(occupancy, geometry)
+    holes = _holes(occupancy, geometry, wrap)
 
-    supply = (box_sum(sub_grid, geometry.sub_supply_window, rows, cols)
-              + box_sum(pole_grid, geometry.pole_supply_window, rows, cols))
+    supply = (box_sum(sub_grid, geometry.sub_supply_window, rows, cols, wrap)
+              + box_sum(pole_grid, geometry.pole_supply_window, rows, cols, wrap))
     robo = supply.flatten(1)[:, geometry.roboport_tiles].sum(1)
     robo_dark = (robo < 0.5).float()
 
-    components, row_wrap, col_wrap, spans = _graph_terms(subs, poles, geometry)
+    (components, row_wrap, col_wrap, spans,
+     alone) = _graph_terms(subs, poles, geometry)
 
     colour_defect = _colour_defect(poles)
 
@@ -227,10 +229,12 @@ def violations(subs, poles, geometry):
             + 15.0 * holes
             + 20.0 * colour_defect
             + 10.0 * ((~row_wrap).float() + (~col_wrap).float())
-            + 30.0 * (~spans).float())
+            + 30.0 * (~spans).float()
+            # only demanded when the tile has to work on its own
+            + (40.0 * (alone - 1).clamp(min=0) if standalone else 0.0))
 
 
-def _holes(occupancy, geometry):
+def _holes(occupancy, geometry, wrap=True):
     """Free tiles that no panel and no accumulator could ever cover.
 
     The packing has to use EVERY tile - 2500 = 9*198 + 4*168 + 30 + 16 - so a
@@ -247,9 +251,10 @@ def _holes(occupancy, geometry):
     free = (occupancy < 0.5).float()
     coverable = torch.zeros_like(free)
     for size in geometry.building_sizes:
-        footprint = box_sum(occupancy, (-(size - 1), 0), rows, cols)
+        footprint = box_sum(occupancy, (-(size - 1), 0), rows, cols, wrap)
         anchor_ok = (footprint < 0.5).float()
-        coverable = coverable + box_sum(anchor_ok, (0, size - 1), rows, cols)
+        coverable = coverable + box_sum(anchor_ok, (0, size - 1), rows, cols,
+                                        wrap)
     return (free * (coverable < 0.5).float()).flatten(1).sum(1)
 
 
@@ -286,17 +291,36 @@ def _graph_terms(subs, poles, geometry):
     row_wrap = (linked & (wrapped_row < delta_row)).flatten(1).any(1)
     col_wrap = (linked & (wrapped_col < delta_col)).flatten(1).any(1)
 
-    labels = torch.arange(count, device=subs.device).expand(batch, count).clone()
+    # Label propagation, twice over: once on the torus and once without the
+    # wrap. Both loops are [batch, count, count] per iteration, which is the
+    # scorer's memory high-water mark - `masked_fill` on an expanded view keeps
+    # it to one allocation per step instead of the two `torch.where` needs.
+    index = torch.arange(count, device=subs.device)
+    labels = index.expand(batch, count).clone()
     adjacency = linked | eye
     for _ in range(count):
-        spread = torch.where(adjacency, labels[:, None, :],
-                             torch.full_like(labels[:, None, :], count))
-        labels = spread.min(dim=2).values
-    components = (labels == torch.arange(count, device=subs.device)).sum(1)
+        spread = labels[:, None, :].expand(batch, count, count)
+        labels = spread.masked_fill(~adjacency, count).min(dim=2).values
+    components = (labels == index).sum(1)
 
     spans = _winds_both_axes(linked, delta_row, wrapped_row,
                              delta_col, wrapped_col, centres, geometry)
-    return components, row_wrap, col_wrap, spans
+
+    # Connectivity WITHOUT the wrap: are the distributors one network when a
+    # single copy is pasted with no neighbour? A tile can be one network on the
+    # torus and three separate grids on its own, because the wires that joined
+    # them crossed the seam. Nothing shows as unpowered when that happens - each
+    # grid powers its own buildings - which is exactly why it has to be scored
+    # rather than eyeballed.
+    physical = ((delta_row ** 2 + delta_col ** 2) <= limit ** 2) & ~eye
+    labels = index.expand(batch, count).clone()
+    adjacency = physical | eye
+    for _ in range(count):
+        spread = labels[:, None, :].expand(batch, count, count)
+        labels = spread.masked_fill(~adjacency, count).min(dim=2).values
+    alone = (labels == index).sum(1)
+
+    return components, row_wrap, col_wrap, spans, alone
 
 
 def _winds_both_axes(linked, delta_row, wrapped_row, delta_col, wrapped_col,
@@ -490,7 +514,7 @@ def load_seeds(path, subs_count, poles_count):
 
 def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
            temperature, cycles=8, jitter=0.7, span=4, report=None,
-           seeds=None):
+           seeds=None, wrap=True, standalone=False):
     """Parallel annealing: every chain moves one distributor per step.
 
     Distributor placement is a SET, so there is no ordering to respect and no
@@ -507,7 +531,7 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
         slots = colour_slots(patterns, batch, geometry.device, generator)
         subs, poles = sample(geometry, batch, subs_count, poles_count,
                              generator, slots)
-    score = violations(subs, poles, geometry)
+    score = violations(subs, poles, geometry, wrap, standalone)
     best = score.clone()
     solved = []
     seen = set()
@@ -595,7 +619,8 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
         new_subs = torch.where(move_pole[:, None, None], subs, new_subs)
         new_poles = torch.where(move_pole[:, None, None], new_poles, poles)
 
-        candidate = violations(new_subs, new_poles, geometry)
+        candidate = violations(new_subs, new_poles, geometry, wrap,
+                               standalone)
         delta = candidate - score
         accept = (delta <= 0) | (torch.rand(
             batch, device=geometry.device, generator=generator)
@@ -638,7 +663,8 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
                     device=geometry.device, generator=generator)]
                 subs[hits, kick] = torch.stack(
                     [fresh // geometry.cols, fresh % geometry.cols], dim=-1)
-            score[hits] = violations(subs[hits], poles[hits], geometry)
+            score[hits] = violations(subs[hits], poles[hits], geometry,
+                                     wrap, standalone)
 
         if report and step % report == 0:
             print(f"  step {step:>6}  best {best.min().item():>7.1f}  "
@@ -732,6 +758,14 @@ def main(argv=None) -> int:
                              "instead of from a random board; takes a "
                              "gpu_stage_a.py file or an oracle_dataset.py "
                              "JSONL, from which only accepted rows are used")
+    parser.add_argument("--standalone", action="store_true",
+                        help="also require the distributors to form ONE "
+                             "network without the wrap, which is what a single "
+                             "pasted copy needs. Reach and the winding "
+                             "certificate stay on the torus: a tile at the "
+                             "edge is legitimately covered by a building that "
+                             "hangs outside the box, so demanding in-box reach "
+                             "would reject the author's own tile.")
     parser.add_argument("--propagation", action="store_true",
                         help="also run cover propagation on each emitted "
                              "network (~30 ms each, docs/19); refuses nearly "
@@ -756,6 +790,7 @@ def main(argv=None) -> int:
     print(f"composition  {cell.substations} substations + {cell.spare_tiles} poles")
     print(f"device       {device} "
           f"({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'cpu'})")
+    print(f"connectivity {'one grid standalone AND tileable' if args.standalone else 'one grid on the torus'}")
     print(f"chains       {args.batch}, {args.steps} steps")
     if args.seeds:
         print(f"seeded from  {args.seeds}")
@@ -768,7 +803,7 @@ def main(argv=None) -> int:
         seed=args.seed, temperature=args.temperature, cycles=args.cycles,
         jitter=args.jitter, span=args.span, report=args.report,
         seeds=load_seeds(args.seeds, cell.substations, cell.spare_tiles)
-        if args.seeds else None)
+        if args.seeds else None, standalone=args.standalone)
     elapsed = time.perf_counter() - started
 
     print(f"\nsearch       {args.batch * args.steps / elapsed / 1e6:.2f}M "
