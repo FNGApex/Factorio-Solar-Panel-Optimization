@@ -27,18 +27,37 @@ and a union is never larger than a sum:
 network_tiles * (coverage per tile spent)  >=  area
 ```
 
-On this grid both distributors buy *exactly* the same coverage per tile spent -
-a substation occupies 4 tiles and reaches 22x22 (484/4 = 121), a medium pole
-occupies 1 and reaches 11x11 (121/1 = 121) - so the bound does not depend on the
-composition at all:
+The window here is **not** the supply area, and the difference matters. A normal
+substation supplies 18x18 and a medium pole 7x7. But a tile does not need to be
+POWERED, it needs to be usable by some building, and a building is legal when
+one of its tiles is powered. For a building of side `s` the anchors covering a
+tile run over `[t-s+1, t]`, so a powered tile shares a placement with `t`
+whenever `|t-p| <= s-1` on both axes: the usable set is the supply area grown by
+`s-1`, which for the largest building (3x3) is 2 per side.
+
+```text
+substation   18x18 supply  ->  22x22 placement window
+medium pole   7x7  supply  ->  11x11 placement window
+```
+
+Now the convenient part. Per tile SPENT the raw supply areas are unequal - a
+substation is 18^2/4 = 81, a pole 7^2/1 = 49 - but the placement windows come
+out exactly equal:
+
+```text
+substation   22^2 / 4 = 121
+medium pole  11^2 / 1 = 121
+```
+
+so the bound does not depend on the composition at all:
 
 ```text
 50x50:  ceil(2500 / 121) = 21 network tiles
 ```
 
 **The span bound.** Sharper, and it comes from looking at one row at a time.
-Fix a row: the distributors whose window spans it must cover all 50 of its
-columns, and a window of side `w` covers exactly `w` of them. The widest window
+Fix a row: the distributors whose placement window spans it must cover all 50 of
+its columns, and a window of side `w` covers exactly `w` of them. The widest window
 is 22, so at least `ceil(50/22) = 3` distributors must span every row. Counting
 (row, distributor) incidences both ways - a window of side `w` spans `w` rows -
 
