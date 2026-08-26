@@ -1,0 +1,16 @@
+# Blueprint strings are not kept in this repository.
+#
+# GitHub is a poor host for them - they are megabyte-scale base64 blobs that
+# diff badly, bloat clones and are unreadable in review - and the Factorio
+# community already has a purpose-built host. Blueprints for this project live
+# on factoriobin; README.md in this directory carries the links.
+#
+# The strings themselves are reproducible: every tile in the docs can be
+# regenerated from its config with
+#
+#     uv run factorio-solar solve config/runs/<run>.toml --blueprint
+#
+# or emitted from a saved solution without re-solving:
+#
+#     uv run factorio-solar blueprint config/runs/<run>.toml results/<run>.json
+*.txt

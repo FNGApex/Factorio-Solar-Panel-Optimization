@@ -12,7 +12,7 @@ Where the work stands, what is proven, what is open, and what to run next.
 | `nauvis_normal_replaceable_8358kw_invented` | 50x50 | normal | 8 358 kW | 3.3432 | this project's own network — 199p 7s 5 poles, **PROVEN the ceiling for normal quality with a replaced roboport** (§15.2), 2500/2500 exact cover |
 | `nauvis_legendary_permanent_24885kw` | 50x50 | legendary | 24 885 kW | 9.9540 | verified in game |
 | **`nauvis_legendary_replaceable_24990kw`** | **50x50** | **legendary** | **24 990 kW** | **9.9960** | **best verified, in game** |
-| `nauvis_legendary_replaceable_25000kw` | 50x50 | legendary | 25 000 kW | 10.0000 | needs a neighbour below, see 15.9 |
+| `nauvis_legendary_replaceable_25000kw` | 50x50 | legendary | 25 000 kW | 10.0000 | **standalone after a two-entity hand fix**, verified in game, see 15.9 |
 | `nauvis_legendary_replaceable_target25000kw_mixed` | 50x50 | legendary | — | — | INFEASIBLE at 239 panels for its hand-placed network only, see 15.5 |
 | `nauvis_100x100_legendary_replaceable_96600kw` | 100x100 | legendary | 96 600 kW | 9.6600 | abandoned, see 15.3 |
 
@@ -28,7 +28,8 @@ dimensions that costs nothing but the bottom row of the field; alone it runs
 two buildings short. See 15.9.
 
 Artefacts: `results/nauvis_legendary_replaceable_24990kw.json`,
-`blueprints/nauvis_legendary_replaceable_24990kw.txt`, rendered in
+the `nauvis_legendary_replaceable_24990kw` blueprint (see
+`blueprints/README.md`), rendered in
 `docs/images/nauvis_legendary_replaceable_24990kw.png` with its standalone coverage in
 `docs/images/nauvis_legendary_replaceable_24990kw_standalone.png`.
 
@@ -38,10 +39,10 @@ building is powered without a neighbour present.
 **Two normal-quality tiles this project invented**, both proven optimal for
 their networks, both a 2500/2500 exact cover, and both sharing zero
 distributor positions with the tiles the original author published:
-`blueprints/nauvis_normal_permanent_8316kw_invented.txt` (8316.0 kW,
+`nauvis_normal_permanent_8316kw_invented` (8316.0 kW,
 PERMANENT roboport — no swap, no substitution credit — 198 panels, 168
 accumulators, 7 substations, 2 poles) and
-`blueprints/nauvis_normal_replaceable_8358kw_invented.txt` (8358.0 kW,
+`nauvis_normal_replaceable_8358kw_invented` (8358.0 kW,
 replaceable roboport, 199 panels, 165 accumulators, 7 substations, 5 poles).
 The permanent-roboport one is the practically important find: a design that
 is only optimal after the roboport is swapped out asks the player to do
@@ -82,9 +83,10 @@ budget turns a nearly-rigid packing into a tractable one.
   window, not be powered by one. That rule does not force a 9-tile network to
   be 9 pure poles, so this bullet's last step does not hold as stated; see
   §15.3 item 1 and the 25 095 kW question in §15.3 item 7.
-* **The ceiling is reachable on paper.** A 239-panel, 80-accumulator, 10-pole
-  layout reaches 25 000 kW, but two of its buildings are dark when the tile
-  stands alone (15.9), so the ceiling is not yet attained by a buildable tile.
+* **The ceiling is attained by a buildable tile.** A 239-panel, 80-accumulator,
+  10-pole layout reaches 25 000 kW. Two of its buildings were dark when the tile
+  stood alone; moving them to their other wrapped positions fixed that at no
+  cost (15.9.1), and the corrected tile is verified in game.
 * **239 panels + 80 accumulators physically fit.** With the network and the
   power rule dropped (`--relax-network`), 25 000 kW is FEASIBLE and **proven
   optimal in 350 s**, using 2 487 of 2 500 tiles. This is a relaxation: it does
@@ -106,11 +108,12 @@ budget turns a nearly-rigid packing into a tractable one.
 
 ## 15.3 What is open
 
-1. **25 000 kW on the 50x50, standalone.** A 239-panel layout whose leftover
-   tiles form a network exists, but its bottom edge is dark when the tile is
-   placed alone (15.9). The open question is whether a standalone-correct one
-   exists. The search is the same as before — coverage as an objective (15.6) —
-   with the corrected power rule and a pole budget rather than a fixed count.
+1. **25 000 kW on the 50x50, standalone — DONE (15.9.1), by hand.** The
+   239-panel layout's two dark entities were moved to their other wrapped
+   positions, which cost nothing and made the tile standalone: 239 of 239
+   panels and 80 of 80 accumulators connected, verified in game. It is a hand
+   correction of a solver result rather than a solver result, and the solver
+   has still never been asked for a standalone tile at this cell.
 2. **The colour rule cannot settle it.** For 13 leftover tiles there are **60**
    colour vectors satisfying `m0-m3 = m1-m2 = 0 (mod 3)`, so the rule prunes
    anchor parities but refutes nothing at this target. A mod-3 row or column
@@ -317,6 +320,59 @@ every config whose blueprint is meant to be pasted, and deliberately not on the
 18x18, 36x36 and 54x54 reference tiles: a single pole with a 17x17 supply area
 cannot light an 18x18 tile alone, so those exist only as members of a tiling.
 Forcing the strict rule on them drops the 18x18 from 3 150 kW to 945 kW.
+
+### 15.9.1 The 25 000 kW tile is standalone after all
+
+**Resolved by hand, 2026-08-25.** The two dark entities did not need a
+neighbour and did not need a re-solve. They needed to be drawn on the other
+side of the seam.
+
+An entity anchored at row 49 spanning rows 49..51 and the same entity anchored
+at row -1 spanning rows -1..1 are the SAME entity on a torus - the blueprint
+merely chooses which copy to draw. The solver never had to care, because its
+power rule allowed wrapping, so it emitted whichever came out of the model. One
+of the two choices sits inside the tile's own supply areas and the other does
+not:
+
+```text
+solar panel   anchor (49, 41)  ->  (-1, 41)     shift 0, -50
+accumulator   anchor (49, 39)  ->  (-1, 39)     shift 0, -50
+```
+
+Re-checked at the blueprint's literal coordinates, against the legendary supply
+areas (substation 28x28, medium pole 17x17):
+
+```text
+before   238 of 239 panels, 79 of 80 accumulators, 2 unpowered
+after    239 of 239 panels, 80 of 80 accumulators, 0 unpowered
+```
+
+**Verified in game.** The screenshots are
+`docs/images/nauvis_legendary_replaceable_25000kw_ingame_before.png` - the two
+warning icons are visible at the bottom edge - and
+`docs/images/nauvis_legendary_replaceable_25000kw_ingame_standalone.png` after
+the move.
+
+So **25 000 kW at legendary is attained by a buildable, standalone tile**, and
+the entry in 15.1 that said it "needs a neighbour below" is superseded. What
+remains true is the caveat about provenance:
+
+> This layout is a HAND MODIFICATION of a solver result, not a solver result.
+> The packing came from a run whose power rule permitted wrapping, so the tile
+> it produced was not standalone; the correction was applied afterwards by
+> moving two entities, and the solver was never asked for a standalone tile at
+> this cell. Nothing else in this document is hand-edited.
+
+`tools/wrap_fix.py` performs the move mechanically: it finds every entity with
+no powered tile, tries the eight wrapped alternatives, and takes the first that
+is both powered and free of collisions. It is a post-processing pass on a
+finished blueprint, not part of the solver.
+
+**The lesson generalises.** Any tile solved with a wrapping power rule may carry
+this defect, and it is invisible in the model that produced it. Checking is
+cheap and should be routine - and note that the check itself is easy to get
+wrong: an earlier version of it gave medium poles a 6x6 supply area instead of
+7x7 and reported healthy tiles as broken.
 
 **Checking a layout.** `tools/standalone_check.py` reports every building that
 would be dark and draws the tile with those entities in red:

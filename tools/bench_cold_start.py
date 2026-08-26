@@ -75,7 +75,7 @@ def _try_pack(network):
                               for r, c in network["substations"]),
             medium_poles=tuple(r * config.cols + c
                                for r, c in network["medium_poles"]),
-            exact_cover=True, standalone=False,
+            exact_cover=True, standalone=_STATE.get("standalone", False),
             fix_panels=cell.panels, fix_accumulators=cell.accumulators)
     except ValueError:
         return None
@@ -88,9 +88,10 @@ def _try_pack(network):
     return None
 
 
-def _setup_with_budget(config_path, seconds):
+def _setup_with_budget(config_path, seconds, standalone=False):
     _setup(config_path)
     _STATE["seconds"] = seconds
+    _STATE["standalone"] = standalone
 
 
 def generate(config_path, batch, steps, seed):
@@ -117,6 +118,11 @@ def main(argv=None) -> int:
     parser.add_argument("--seconds", type=float, default=60.0,
                         help="per-network oracle budget")
     parser.add_argument("--workers", type=int, default=28)
+    parser.add_argument("--standalone", action="store_true",
+                        help="require every building to be powered with NO "
+                             "neighbour present - supply areas judged at their "
+                             "physical extent rather than wrapping the seam. "
+                             "This is what makes a single pasted copy work.")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -128,6 +134,7 @@ def main(argv=None) -> int:
     print(f"run          {config.name}")
     print(f"cell         {cell.describe()}")
     print(f"machine      {args.workers} solver workers, GPU for generation")
+    print(f"power rule   {'standalone (no neighbour)' if args.standalone else 'tiled (supply may wrap)'}")
     print(f"cold         no seed network, no hint\n", flush=True)
 
     started = time.perf_counter()
@@ -152,7 +159,8 @@ def main(argv=None) -> int:
     tested = 0
     with ProcessPoolExecutor(max_workers=args.workers,
                              initializer=_setup_with_budget,
-                             initargs=(args.config, args.seconds)) as pool:
+                             initargs=(args.config, args.seconds,
+                                       args.standalone)) as pool:
         futures = {pool.submit(_try_pack, n): n for n in survivors}
         for future in as_completed(futures):
             tested += 1
@@ -174,8 +182,8 @@ def main(argv=None) -> int:
     poles = tuple(r * config.cols + c for r, c in winner["medium_poles"])
     model, handles = cpsat.build_stage_b(
         config, substations=substations, medium_poles=poles,
-        exact_cover=True, fix_panels=cell.panels,
-        fix_accumulators=cell.accumulators)
+        exact_cover=True, standalone=args.standalone,
+        fix_panels=cell.panels, fix_accumulators=cell.accumulators)
     solution = cpsat.solve(config, model, handles, workers=args.workers,
                            seconds=300)
     finished = time.perf_counter()

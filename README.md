@@ -80,14 +80,14 @@ in red any building left unpowered with the tile standing on its own.
 
 **24,885 kW — permanent roboport.** 237 solar panels, 84 accumulators, 10
 medium poles, 1 roboport. Blueprint:
-[`nauvis_legendary_permanent_24885kw.txt`](blueprints/nauvis_legendary_permanent_24885kw.txt)
+`nauvis_legendary_permanent_24885kw` ([blueprints/README.md](blueprints/README.md))
 
 ![24,885 kW tile, permanent roboport](docs/images/nauvis_legendary_permanent_24885kw_standalone.png)
 
 **24,990 kW — temporary roboport.** 238 solar panels, 80 accumulators, 10
 medium poles, 1 roboport removed after construction and replaced by four
 accumulators. Blueprint:
-[`nauvis_legendary_replaceable_24990kw.txt`](blueprints/nauvis_legendary_replaceable_24990kw.txt)
+`nauvis_legendary_replaceable_24990kw` ([blueprints/README.md](blueprints/README.md))
 
 ![24,990 kW tile, temporary roboport](docs/images/nauvis_legendary_replaceable_24990kw_standalone.png)
 
@@ -107,26 +107,36 @@ refilled with exactly four accumulators, so the right-hand column credits it as
 reachable only at 239 panels and 80 accumulators, which leaves exactly 13 tiles
 for the electric network.
 
-A 239-panel layout exists and is committed as
-[`blueprints/nauvis_legendary_replaceable_25000kw.txt`](blueprints/nauvis_legendary_replaceable_25000kw.txt).
-It reaches 25,000 kW and it builds, with one inconvenience: two entities sit
-below the tile box, a solar panel at (49, 41) and an accumulator at (49, 39),
-in the ground the next copy occupies. They light up as soon as a tile is placed
-underneath, so in a field only the bottom row of the whole field is affected —
-but a single tile standing alone runs two buildings short.
+**A 239-panel layout reaches it, and it is standalone.** It was not, at first:
+two entities sat below the tile box — a solar panel at (49, 41) and an
+accumulator at (49, 39) — in the ground the next copy occupies, so a single
+pasted tile ran two buildings short.
 
-![25,000 kW tile, two entities below the box](docs/images/nauvis_legendary_replaceable_25000kw_standalone.png)
+![25,000 kW tile before the fix, two warning icons at the bottom edge](docs/images/nauvis_legendary_replaceable_25000kw_ingame_before.png)
 
-The cause was in the model, not the layout. Footprints were computed on the
-torus, so a 3x3 panel anchored on the last row wrapped to rows 0 and 1, where a
-pole at the top of the tile appeared to reach it. That is true of the infinite
-tiling and false of a single pasted blueprint. Runs now set
-`constraints.standalone_power`, which judges power at the tile a building
-actually occupies; `tools/standalone_check.py` reports and draws any building
-that fails, and the search for a 25,000 kW tile that is standalone-correct is
-still open. A 25,095 kW cell (9 poles, 239 panels + 81 accumulators) is not
-refuted by the counting bounds below and has a search in flight, standalone
-already proven INFEASIBLE, tiled still UNKNOWN — see `docs/15-status.md` §15.3.
+The fix costs nothing, and it is worth understanding because the same trap
+applies to any tile solved on a torus. An entity anchored at row 49 spanning
+rows 49–51, and the same entity anchored at row −1 spanning rows −1–1, are the
+**same entity**: the blueprint only chooses which copy to draw. The solver had
+no reason to prefer either, because its power rule allowed wrapping. One choice
+sits inside the tile's own supply areas; the other does not. Moving both
+entities up by 50 gives 239 of 239 panels and 80 of 80 accumulators connected,
+with no change to the packing, the power or the tiling.
+
+![25,000 kW tile after the fix, fully standalone](docs/images/nauvis_legendary_replaceable_25000kw_ingame_standalone.png)
+
+> **This tile is a hand modification of a solver result, not a solver result.**
+> The packing came from a run whose power rule permitted wrapping, and the
+> correction was applied afterwards with `tools/wrap_fix.py`. The solver has
+> never been asked for a standalone tile at this cell. Everything else in this
+> README is machine-produced.
+
+Runs now set `constraints.standalone_power`, which judges power at the tile a
+building actually occupies, and `tools/standalone_check.py` reports and draws
+any building that fails. A 25,095 kW cell (9 poles, 239 panels + 81
+accumulators) is not refuted by the counting bounds below and has a search in
+flight — standalone already proven INFEASIBLE, tiled still UNKNOWN — see
+`docs/15-status.md` §15.3.
 
 ## Normal quality is closed, and two ceilings are now proven
 
