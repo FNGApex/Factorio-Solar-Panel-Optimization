@@ -166,6 +166,67 @@ player to do surgery on every copy of the tile, and this one needs none. See
 `docs/18-stage-a-conditions.md` and `docs/19-packability-hypotheses.md` for
 the full derivation and measurements.
 
+## Benchmark: from nothing to a tile
+
+**MEASURED**, on the machine below, with `tools/bench_cold_start.py`. Cold means
+cold: no seed network, no hint, no packable example to perturb. The clock starts
+on a random board and stops when a pasteable blueprint exists.
+
+| | |
+| --- | --- |
+| CPU | AMD Ryzen 9 9950X3D, 16 cores / 32 threads |
+| GPU | NVIDIA RTX 5080, 16 GB (generation only) |
+| Solver | 28 CP-SAT workers, 60 s budget per candidate |
+
+### Permanent roboport — 8316.0 kW
+
+```text
+generate     608 networks                                       202.7 s
+screen       62 survive cover propagation (10.2%)                 2.3 s
+solve        first packing network after 3 candidates            120.2 s
+blueprint    8316.0 kW, 2500/2500 tiles                            1.1 s
+                                                          ------------
+TOTAL                                                          326.3 s
+```
+
+### Replaceable roboport — 8358.0 kW
+
+```text
+generate     2883 networks                                       37.0 s
+screen       261 survive cover propagation (9.1%)                10.7 s
+solve        first packing network after 2 candidates           123.8 s
+blueprint    8358.0 kW, 2500/2500 tiles                           2.5 s
+                                                          ------------
+TOTAL                                                          174.0 s
+```
+
+So **under three minutes for the replaceable tile and about five and a half for
+the permanent one**, on one desktop, starting from nothing.
+
+### What the numbers say
+
+**The permanent-roboport cell is roughly twice the work**, and the difference is
+entirely in generation. Its cell spends 7 substations and 2 poles where the
+replaceable one spends 7 and 5, and the generator finds valid networks for it far
+more slowly — 3 networks/s against 78/s. Screening and solving cost about the
+same for both.
+
+**Under-generating fails outright.** The same permanent-roboport run at half the
+generator steps produced 168 networks, 15 survivors, and **no packing network at
+all** in the solve budget. The pool has to be large enough that ~10% survival
+still leaves dozens of candidates; a handful is not enough.
+
+**Over-generating is merely wasteful.** The replaceable run at the permanent
+run's settings generated 40 762 networks and spent 167 s screening them to find a
+tile it could have found from 261. That is where the 605 s in the project's first
+measurement of this went, and it is why the tuned figure above is the honest one.
+
+**The screen is what makes any of this work.** Roughly one candidate in ten
+survives cover propagation, and only survivors are worth a solve. Without it the
+same search spends its entire budget on networks that a 30 ms proof would have
+refused — which is exactly how this project spent a day concluding, wrongly, that
+cold generation never produces a packable network.
+
 ## Quickstart
 
 Requires [`uv`](https://docs.astral.sh/uv/) and Python 3.12+.
