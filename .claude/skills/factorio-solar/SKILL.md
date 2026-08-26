@@ -113,8 +113,14 @@ optimal. Under ~0.5% gap, more time buys certainty rather than power.
 | `src/factorio_solar/backends/cpsat.py` | `build_stage_b`, `build_joint`, solve |
 | `src/factorio_solar/blueprint.py` | Factorio 2.0 blueprint, quality-aware |
 | `src/factorio_solar/sweep.py` | planet x preset sweep |
-| `tools/` | trade-off charts |
+| `src/factorio_solar/chart.py` | the design chart, the parity theorem, the two reach bounds |
+| `tools/gpu_stage_a.py` | GPU stochastic local search over networks |
+| `tools/oracle_dataset.py` | exact packability / capacity labels, in parallel |
+| `tools/backward_search.py` | pack first, read the network off the holes |
+| `tools/gpu_packability.py` | the CNN surrogate (trained; does not transfer) |
+| `tools/` (rest) | trade-off charts and the standalone-25000 investigation |
 | `legacy/` | pre-rewrite Gurobi/HiGHS code, unmaintained, imported by nothing |
+| `archive/` | superseded material; agents are denied reads here |
 
 ## Two models
 
@@ -142,8 +148,14 @@ than the game and rejects legal layouts.
 
 ## Network modes
 
-`network.mode` is one of `explicit`, `lattice`, `auto`, `cover`. All four fix
-positions before the packer runs; `--search-*` bypasses them.
+`network.mode` is one of `explicit`, `lattice`, `auto`, `cover`, `reach`. All
+five fix positions before the packer runs; `--search-*` bypasses them.
+
+`reach` is Stage A: it solves for a network under the rule the packing actually
+needs — every tile must be able to HOST a powered building — rather than the
+stricter "every tile is powered" that `cover` enforces. That difference is worth
+30 network tiles against 31, which is the whole margin the 8316 kW tile lives
+in. See docs/18.
 
 For a lattice, a building needs only one powered tile, so poles may sit further
 apart than their supply area:
