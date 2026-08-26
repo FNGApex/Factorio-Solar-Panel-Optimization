@@ -1,0 +1,60 @@
+# Stage A only, at normal quality, under the placement-reach rule.
+#
+# The question this run answers: can Stage A produce, on its own, a network
+# that the legacy 8316 kW tile could be packed around? That tile spends 30
+# network tiles (5 substations + 10 medium poles), which the old
+# `mode = "cover"` provably cannot reach - covering every one of 2500 tiles at
+# 81 tiles covered per tile spent needs at least 31.
+extends = "../game_data.toml"
+
+[run]
+name = "nauvis_normal_permanent_8316kw_6s_stage-a"
+allow_unverified = false
+
+[grid]
+rows = 50
+cols = 50
+periodic = true
+
+[quality]
+solar_panel = "normal"
+accumulator = "normal"
+substation  = "normal"
+medium_pole = "normal"
+roboport    = "normal"
+
+[roboports]
+positions = [[23, 23]]
+
+[network]
+# The SAME 8316 kW as the published tile, with a PERMANENT roboport - and a
+# composition the packing should like far better.
+#
+#   198 panels, 6 substations -> 168 accumulators, 6 spare -> 8316.0 kW
+#   6 substations x 4 + 6 poles = 30 network tiles, exactly what the author spent
+#
+# Why this cell rather than the author's 5 substations and 10 poles: a 1x1 pole
+# is the hardest object for a packing of 3x3 panels and 2x2 accumulators to
+# close around, and cover propagation (docs/19) refuses cold networks at wildly
+# different rates depending on how many there are:
+#
+#   8358 cell, 5 poles     10.9% of generated networks survive propagation
+#   8316 cell, 10 poles     0.0% of 82 survived
+#
+# Same power, same roboport policy, 6 poles instead of ten. Both counting
+# bounds pass (span 198 against a floor of 150).
+mode = "reach"
+panels = 198
+substations = 6
+corners = false
+max_depth = 0
+colour_cuts = true
+seconds = 600.0
+workers = 12
+max_rounds = 400
+
+[solver]
+backend = "cpsat"
+workers = 12
+time_limit_s = 1800.0
+log = false
