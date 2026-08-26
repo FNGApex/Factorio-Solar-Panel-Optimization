@@ -329,7 +329,23 @@ Both cells give the same answer: packable networks cluster tightly around the
 networks the original author found, and nothing this project generates from
 scratch has ever landed in such a cluster.
 
-**The learned filter does not close the gap either.** A CNN trained on the 8358
+**The learned filter does not close the gap, and more data does not fix it.**
+The experiment was run twice, the second time with an order of magnitude more
+positives and a wider spread:
+
+| training set | in-distribution | GPU pool, top 200 by the model |
+| --- | --- | ---: |
+| 238 positives, one BFS depth | AUC 0.82, precision@10% 0.85 | 0 pack |
+| **2561 positives, four BFS depths** | **AUC 1.000, precision@10% 1.00** | **0 pack** |
+
+A held-out AUC of 1.000 sounds like success and is the opposite: every positive
+in both sets lies within a few moves of the same seed, so the model can score
+perfectly by learning where that seed is. Asked about networks from anywhere
+else it has nothing to say. The failure is in the data, not the architecture -
+and the data cannot be fixed while the only known packable networks form one
+cluster.
+
+ A CNN trained on the 8358
 cell's 238 positives and 623 negatives reaches AUC 0.82 with precision@10% of
 0.85 on held-out rows from the same distribution — real skill. Ranking the
 20 256 GPU-generated networks with it and testing its top 200 found exactly as
