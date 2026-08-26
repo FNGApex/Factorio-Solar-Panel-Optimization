@@ -31,7 +31,7 @@ the walk measurement below says why that is not discouraging.
 
 ### CP-SAT cannot generate Stage A networks
 
-Two scans on the 171-core server, short cut-rounds, the configuration the
+Two scans on the compute server, short cut-rounds, the configuration the
 previous session recommended:
 
 ```text
@@ -197,9 +197,18 @@ the model the oracle already uses, settles in hundredths of a second, and
 carries a proof at every step. It returns graded labels where maximise returned
 nothing: 173-184 panels, 7266-7728 kW, over networks whose cell wants 198.
 
-**160 concurrent single-worker solves on 171 cores return nothing.** A
+**160 concurrent single-worker solves on 12 threads return nothing.** A
 capacity-labelling run at that width produced 1443 `UNKNOWN` and zero usable
-figures in 10 s per solve. At 20 concurrent and 25 s per solve, 35 of 41 rows
+figures in 10 s per solve.
+
+> **Correction, made later the same day.** These runs were sized against a
+> reading of `nproc` on the compute server that said 171. The machine is an
+> i7-8700K: 6 cores, 12 threads. Every "wide" run on it was therefore four to
+> thirteen times oversubscribed, and the timeouts they produced say more about
+> that than about the models. The local machine - a Ryzen 9 9950X3D, 16 cores
+> and 32 threads - is the larger of the two by a factor of nearly three, and
+> is where CPU-bound work belongs. Load average on the server during the
+> legendary hunt was 49 against 12 threads. At 20 concurrent and 25 s per solve, 35 of 41 rows
 carry a real capacity. The maximise model needs real CPU per solve; the decision
 model does not.
 

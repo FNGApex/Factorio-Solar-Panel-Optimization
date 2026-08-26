@@ -62,7 +62,13 @@ test/lint gates as local-only unless that changes.
   architecture reference, `docs/15-status.md` the results ledger,
   `docs/18-stage-a-conditions.md` the Stage A network conditions,
   `docs/19-packability-hypotheses.md` the cover-propagation finding.
-- Long CP-SAT runs are offloaded to a compute server over SSH
-  (`bear@192.168.1.122`) under `tmux`, never `nohup` (nohup jobs died on ssh
-  exit — this is empirical, not a preference).
+- Hardware, because it has been got wrong: the LOCAL machine is a Ryzen 9
+  9950X3D, 16 cores / 32 threads, and is the bigger of the two. The compute
+  server (`bear@192.168.1.122`) is an i7-8700K, 6 cores / **12 threads**, 31 GB.
+  Size CP-SAT worker counts against 12 there, not more - runs sized for a
+  larger machine were 4-13x oversubscribed and produced timeouts that looked
+  like solver failures. CPU-bound work belongs local; the server is for
+  offloading when local is busy.
+- When work does go to the server, run it under `tmux`, never `nohup` (nohup
+  jobs died on ssh exit — empirical, not a preference).
 - `results/` is gitignored, local-only solver output.
