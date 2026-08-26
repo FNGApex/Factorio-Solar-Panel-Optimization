@@ -138,8 +138,8 @@ workers; the 18x18 in ~1 s.
 
 Backends are selected by `solver.backend`. Only `cpsat` is implemented; the
 original HiGHS constructors remain in `legacy/objectives.py` and
-`legacy/coverage_objectives.py` and are documented in
-[05](05-stage-b-objectives.md) and [06](06-stage-a-coverage.md).
+`legacy/coverage_objectives.py` and are documented in the archived
+`05-stage-b-objectives.md` and `06-stage-a-coverage.md`.
 
 `backends/cpsat.py` builds three models:
 
@@ -192,7 +192,7 @@ network and carries the winding certificate for tileability — still lives in
 It matters for mixed-quality builds, planets with different cycles, and tiles
 whose side is not a multiple of the pitch.
 
-The dead Gurobi references catalogued in [09-known-issues.md](09-known-issues.md)
+The dead Gurobi references catalogued in the archived `09-known-issues.md`
 are untouched by the rewrite — the new package does not import those modules.
 
 ---

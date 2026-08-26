@@ -8,6 +8,8 @@ Where the work stands, what is proven, what is open, and what to run next.
 | --- | --- | --- | --- | --- | --- |
 | original project | 50x50 | normal | 8 316 kW | 3.3264 | published reference |
 | `nauvis_normal_permanent_8316kw` | 50x50 | normal | 8 316 kW | 3.3264 | reproduces the original model exactly (tested), and **proven optimal** over the original tile's own network — 337.6 s, 24 workers, 2026-08-25 |
+| `nauvis_normal_permanent_8316kw_invented` | 50x50 | normal | 8 316 kW | 3.3264 | this project's own network — 198p 7s 2 poles, PERMANENT roboport, 2500/2500 exact cover, zero shared distributor positions with the published tile |
+| `nauvis_normal_replaceable_8358kw_invented` | 50x50 | normal | 8 358 kW | 3.3432 | this project's own network — 199p 7s 5 poles, **PROVEN the ceiling for normal quality with a replaced roboport** (§15.2), 2500/2500 exact cover |
 | `nauvis_legendary_permanent_24885kw` | 50x50 | legendary | 24 885 kW | 9.9540 | verified in game |
 | **`nauvis_legendary_replaceable_24990kw`** | **50x50** | **legendary** | **24 990 kW** | **9.9960** | **best verified, in game** |
 | `nauvis_legendary_replaceable_25000kw` | 50x50 | legendary | 25 000 kW | 10.0000 | needs a neighbour below, see 15.9 |
@@ -33,6 +35,20 @@ Artefacts: `results/nauvis_legendary_replaceable_24990kw.json`,
 Both shipped tiles have been **verified in game** — they tile, and every
 building is powered without a neighbour present.
 
+**Two normal-quality tiles this project invented**, both proven optimal for
+their networks, both a 2500/2500 exact cover, and both sharing zero
+distributor positions with the tiles the original author published:
+`blueprints/nauvis_normal_permanent_8316kw_invented.txt` (8316.0 kW,
+PERMANENT roboport — no swap, no substitution credit — 198 panels, 168
+accumulators, 7 substations, 2 poles) and
+`blueprints/nauvis_normal_replaceable_8358kw_invented.txt` (8358.0 kW,
+replaceable roboport, 199 panels, 165 accumulators, 7 substations, 5 poles).
+The permanent-roboport one is the practically important find: a design that
+is only optimal after the roboport is swapped out asks the player to do
+surgery on every copy, and this one needs no surgery. See §18.6–§18.7 for how
+they were found — trading poles for substations at the same power and tile
+budget turns a nearly-rigid packing into a tractable one.
+
 ## 15.2 What is proven
 
 * **The grid is 50x50 and is not negotiable.** A roboport's logistic area is
@@ -49,10 +65,23 @@ building is powered without a neighbour present.
 * **The minimum pure-pole network is 10 poles**, proven by exhaustive set
   cover. Nine would suffice on area alone, but no 9-pole cover avoids the
   roboport.
+* **8358.0 kW is PROVEN the ceiling for a 50x50 normal-quality tile with a
+  replaced roboport.** Two counting bounds, `chart.reach_floor` and
+  `chart.axis_span_floor` (documented in [18-stage-a-conditions.md](18-stage-a-conditions.md)
+  §18.0), refute every chart cell worth more than 8358 kW at every
+  substation count. Combined with the earlier proof that Stage B is optimal
+  given the 8358 network (§15.1), normal quality is closed: no network and
+  no packing can do better.
 * **25 000 kW is the hard ceiling** for a 50x50 with the roboport credited.
   Exceeding it needs `p>=239, a>=81`, which leaves at most 9 network tiles;
   a 9-tile network must be 9 pure poles (substations are worse per tile), and
-  9 poles avoiding the roboport do not exist.
+  9 poles avoiding the roboport do not exist. **This last step rests on a
+  full-coverage argument** — every tile powered, not merely reachable. This
+  project has since established (doc 18) that a Stage A network only needs
+  the weaker placement-reach rule: every tile must lie in *some* distributor's
+  window, not be powered by one. That rule does not force a 9-tile network to
+  be 9 pure poles, so this bullet's last step does not hold as stated; see
+  §15.3 item 1 and the 25 095 kW question in §15.3 item 7.
 * **The ceiling is reachable on paper.** A 239-panel, 80-accumulator, 10-pole
   layout reaches 25 000 kW, but two of its buildings are dark when the tile
   stands alone (15.9), so the ceiling is not yet attained by a buildable tile.
@@ -67,6 +96,13 @@ building is powered without a neighbour present.
   satisfying `m0-m3 = 0 (mod 3)` and `m1-m2 = 0 (mod 3)`. It is necessary, not
   sufficient, and it counts every leftover 1x1 tile — a pole tile and bare
   ground are the same thing to the colouring.
+* **The missing packability condition was found: cover propagation**, see
+  [19-packability-hypotheses.md](19-packability-hypotheses.md). A network
+  satisfying every condition in doc 18 can still fail to pack, and the
+  missing step is §18.4 (no uncoverable tile) run to a fixpoint rather than
+  once. `backends/cpsat.presolve_refutes` exposes it: on 87 networks Stage B
+  proved unpackable it refuses all 87, mean 27 ms, and it has never refused a
+  network that packs.
 
 ## 15.3 What is open
 
@@ -98,6 +134,16 @@ building is powered without a neighbour present.
    sidesteps this where the distributor count is small enough to search.
 6. **Compute host.** Work can be offloaded to a separate machine over SSH. The
    32-core workstation remains the preferred host; nothing is blocked on this.
+7. **Open, with a run in flight: whether a 9-pole legendary network can host
+   239 panels + 81 accumulators for 25 095 kW** — 105 kW above the verified
+   24 990. It is NOT refuted by either counting bound of doc 18 §18.0. Its
+   standalone form (no neighbour) was proven **INFEASIBLE** in 0.79 s by the
+   joint model; the tiled form is unresolved — a joint search with wrap
+   allowed returned UNKNOWN after 5400 s. The "25 000 kW is the hard ceiling"
+   bullet in §15.2 rests on a full-coverage argument, and this project has
+   since established that the packing needs only the weaker placement-reach
+   rule, so that bullet's last step does not hold as stated: 25 095 kW is not
+   known to be unreachable.
 
 ## 15.4 The network is now searched jointly with the packing
 

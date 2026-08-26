@@ -97,8 +97,8 @@ own, and each case is tighter than the parent:
 
 > Note: the two constructors named in this section, and
 > `construct_prefix_coverage_system` in §10.6, were unreachable dead code and
-> were removed in the fork's cleanup — see
-> [09-known-issues.md](09-known-issues.md). The recipes below are still valid
+> were removed in the fork's cleanup — recorded in the archived
+> `09-known-issues.md`. The recipes below are still valid
 > as *designs*; recover the constructors from git history, or apply the same
 > idea to the CP-SAT model in `src/factorio_solar/backends/cpsat.py`.
 

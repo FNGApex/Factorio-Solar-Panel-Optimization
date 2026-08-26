@@ -13,6 +13,8 @@ preserved under `legacy/`.
 │   ├── config.py                        TOML loading, game-data verification
 │   ├── geometry.py                      grid, footprints, periodic index math
 │   ├── network.py                       electric-network reachability / coverage
+│   ├── chart.py                         the design chart: panels/substations -> derived cell,
+│   │                                    plus the counting bounds (`reach_floor`, `axis_span_floor`)
 │   ├── plot.py                          matplotlib rendering
 │   ├── blueprint.py                     Factorio 2.0 blueprint emit (with quality tags)
 │   ├── runlog.py                        structured run logging
@@ -26,19 +28,40 @@ preserved under `legacy/`.
 │   └── runs/                            run definitions (nauvis_legendary_permanent_24885kw.toml, …)
 │
 ├── tests/                               pytest suite
+│   ├── test_chart.py                    design chart against the video's own worked examples
+│   ├── test_colour_cut.py               the colour-cut theorem (docs/18 §18.2)
 │   ├── test_config.py                   config loading and verification rules
+│   ├── test_cover_propagation.py        cover propagation as a fixpoint refutation filter
 │   ├── test_joint.py                    joint network+packing model
+│   ├── test_network_config.py           the `[network]` section reaches the solver it configures
+│   ├── test_periodic_certificate.py     tileability of the network across the torus field
 │   ├── test_planets.py                  per-planet power arithmetic
+│   ├── test_reach_bounds.py             the two counting bounds in `chart.py`
 │   ├── test_roboport_substitution.py    roboport crediting
-│   └── test_sweep.py                    sweep job planning and reporting
+│   ├── test_standalone_power.py         a tile must power itself without a neighbour
+│   ├── test_sweep.py                    sweep job planning and reporting
+│   └── test_video_bench.py              the video's own optimality argument, recreated as tests
 │
 ├── tools/                               standalone analysis scripts
-│   ├── substation_tradeoff.py
-│   └── tradeoff_chart.py
+│   ├── backward_search.py               pack first, then ask whether the holes are a network
+│   ├── gpu_packability.py               learned surrogate for Stage B's capacity, not its verdict
+│   ├── gpu_stage_a.py                   Stage A on the GPU: parallel stochastic local search
+│   ├── legacy_target_bench.py           time-to-reach the legacy 8316 kW result from scratch
+│   ├── oracle_dataset.py                label networks pack/no-pack with the exact Stage B oracle
+│   ├── overnight_arms.sh                multi-arm overnight run split for long standalone searches
+│   ├── soft_coverage.py                 maximise buildings powered instead of demanding all of them
+│   ├── stage_a.py                       run Stage A alone and audit the network it produces
+│   ├── stage_loop.py                    the full cycle: chart cell -> Stage A networks -> Stage B oracle
+│   ├── standalone_check.py              check and draw whether a tile powers itself alone
+│   ├── substation_tradeoff.py           substation-count trade-off chart
+│   ├── tradeoff_chart.py                panels-vs-network trade-off heatmap
+│   ├── verify_legacy_tile.py            check a legacy blueprint exact-covers the torus
+│   └── video_bench.py                   the video's closed-form optimality sweep, config-driven
 │
 ├── blueprints/                          committed blueprint strings
 │
-├── docs/                                this documentation set (01–19, plus sessions/)
+├── docs/                                this documentation set (01, 03, 10–15, 17–19, plus sessions/;
+│                                        02, 04–09 and 16 are archived, see docs/README.md)
 │
 ├── results/                             solver output — gitignored, local only
 │
@@ -92,7 +115,7 @@ legacy/
 
 `print_blueprint.py` once sat alongside `plot_solution.py`. The fork deleted
 it: its default path pointed into a gitignored directory, so it could not run
-as shipped (see [09-known-issues.md](09-known-issues.md) §9.3).
+as shipped (recorded in the archived `09-known-issues.md` §9.3).
 
 ## 3.2 Legacy module dependency graph
 
@@ -147,12 +170,20 @@ config and is threaded through explicitly.
 | `src/factorio_solar/config.py` | Loads `game_data.toml` and a run TOML; refuses game numbers that carry no source annotation. |
 | `src/factorio_solar/geometry.py` | Grid size, building footprints, periodic (toroidal) index arithmetic. |
 | `src/factorio_solar/network.py` | Supply/connection areas, reachability, and the periodic-linking conditions. |
-| `src/factorio_solar/backends/cpsat.py` | Builds and solves the packing model with OR-Tools CP-SAT across all cores. |
+| `src/factorio_solar/chart.py` | The design chart derivation (panels, substations -> accumulators, spare tiles, poles) and the two counting bounds `reach_floor` / `axis_span_floor`, documented in [18-stage-a-conditions.md](18-stage-a-conditions.md) §18.0. |
+| `src/factorio_solar/backends/cpsat.py` | Builds and solves the packing model with OR-Tools CP-SAT across all cores; also exposes `presolve_refutes`, the cover-propagation filter of [19-packability-hypotheses.md](19-packability-hypotheses.md). |
 | `src/factorio_solar/blueprint.py` | Encodes a solution as a Factorio 2.0 blueprint string, quality tags included. |
 | `src/factorio_solar/plot.py` | Renders a solution, optionally with periodic neighbours and supply areas. |
 | `src/factorio_solar/sweep.py` | Runs every planet x quality preset in turn and collects the results. |
 | `src/factorio_solar/runlog.py` | Verbosity levels, phase progress, optional full debug log file. |
-| `tools/substation_tradeoff.py`, `tools/tradeoff_chart.py` | Standalone analysis scripts behind [14-tradeoff-charts.md](14-tradeoff-charts.md). |
+| `tools/substation_tradeoff.py`, `tools/tradeoff_chart.py` | Trade-off chart scripts behind [14-tradeoff-charts.md](14-tradeoff-charts.md). |
+| `tools/stage_a.py`, `tools/stage_loop.py` | Run Stage A alone, or the full chart-cell -> Stage A -> Stage B cycle, and audit the network against the conditions in [18-stage-a-conditions.md](18-stage-a-conditions.md). |
+| `tools/gpu_stage_a.py`, `tools/backward_search.py` | GPU/local-search network generation, forwards and backwards, behind the measurements in doc 18 and doc 19. |
+| `tools/oracle_dataset.py`, `tools/gpu_packability.py` | Build a labelled pack/no-pack dataset with the exact Stage B oracle, and the learned capacity surrogate trained on it. |
+| `tools/soft_coverage.py` | Coverage-as-objective search; produced the 25 000 kW witness, see [15-status.md](15-status.md) §15.6. |
+| `tools/standalone_check.py` | Checks and draws whether a decoded solution powers itself with no neighbour tile present. |
+| `tools/legacy_target_bench.py`, `tools/video_bench.py`, `tools/verify_legacy_tile.py` | Benchmark and verify the rewrite against the original 8316 kW result and the video's own optimality argument. |
+| `tools/overnight_arms.sh` | Shell wrapper splitting a long standalone search across several worker arms. |
 | `config/game_data.toml` | Every game constant with its source; the single place numbers live. |
 | `config/runs/*.toml` | One file per run: grid, planet, qualities, building budgets, solver limits. |
 

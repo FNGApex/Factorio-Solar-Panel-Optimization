@@ -1,17 +1,30 @@
 # Blueprints
 
 Ready-to-paste Factorio 2.0 blueprint strings. All carry **absolute 50x50
-snap-to-grid**, so copies align into one continuous logistic network, and every
-entity is tagged `legendary`.
+snap-to-grid**, so copies align into one continuous logistic network.
 
-| File | Power | Contents |
-| --- | --- | --- |
-| `nauvis_legendary_replaceable_24990kw.txt` | **24,990 kW** | 238 solar panels, 80 accumulators, 10 medium poles, 1 roboport |
-| `nauvis_legendary_permanent_24885kw.txt` | 24,885 kW | 237 solar panels, 84 accumulators, 10 medium poles, 1 roboport |
-| `nauvis_legendary_replaceable_25000kw.txt` | 25,000 kW, **needs a neighbour below** | 239 solar panels, 80 accumulators, 10 medium poles, 1 roboport |
-| `nauvis_legendary_none_target25000kw_witness.txt` | — | 239 solar panels, 84 accumulators, **no network** — a packing proof, not a farm |
+The legendary tiles below are the fork's own headline results (every entity
+tagged `legendary`). The two plain normal-quality tiles decode and reproduce
+the **original author's own published design**, summarised (from the video
+transcript) in the archived `docs/16-original-methodology.md` and encoded in
+[`docs/17-design-chart.md`](../docs/17-design-chart.md). The two `_invented`
+tiles are networks this project found itself: same power, same tile budget as
+the author's normal-quality answer, but zero shared distributor positions
+with the published tile — see
+[`docs/18-stage-a-conditions.md`](../docs/18-stage-a-conditions.md) §18.6–§18.7.
 
-All entities are legendary quality. Nauvis figures; see
+| File | Power | Contents | Origin |
+| --- | --- | --- | --- |
+| `nauvis_legendary_replaceable_24990kw.txt` | **24,990 kW** | 238 solar panels, 80 accumulators, 10 medium poles, 1 roboport | this fork |
+| `nauvis_legendary_permanent_24885kw.txt` | 24,885 kW | 237 solar panels, 84 accumulators, 10 medium poles, 1 roboport | this fork |
+| `nauvis_legendary_replaceable_25000kw.txt` | 25,000 kW, **needs a neighbour below** | 239 solar panels, 80 accumulators, 10 medium poles, 1 roboport | this fork |
+| `nauvis_legendary_none_target25000kw_witness.txt` | — | 239 solar panels, 84 accumulators, **no network** — a packing proof, not a farm | this fork |
+| `nauvis_normal_permanent_8316kw_pole_variant.txt` | 8,316 kW | 198 solar panels, 168 accumulators, 5 substations, 10 medium poles, 1 roboport | decoded from the original author's published blueprint |
+| `nauvis_normal_permanent_8316kw_invented.txt` | 8,316 kW | 198 solar panels, 168 accumulators, **7 substations, 2 medium poles**, PERMANENT roboport, 2500/2500 exact cover | invented by this project — proven optimal, shares no distributor position with the published tile |
+| `nauvis_normal_replaceable_8358kw_invented.txt` | 8,358 kW | 199 solar panels, 165 accumulators, 7 substations, 5 medium poles, replaceable roboport, 2500/2500 exact cover | invented by this project — **proven the ceiling for normal quality with a replaced roboport**, see `docs/15-status.md` §15.2 |
+
+All entities are legendary quality on the four legendary rows; the four
+normal-quality rows are normal quality throughout. Nauvis figures; see
 [`docs/11-legendary-data.md`](../docs/11-legendary-data.md) for the sourced
 constants.
 

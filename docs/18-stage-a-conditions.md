@@ -151,8 +151,10 @@ enforced in the model by `iter_placement_covers(colour_cuts=True)`, which the
 chart-cell path turns on by default. It is only sound where the packing must
 cover every tile, which a chart cell guarantees by construction.
 
-Original source: the author's colour-completion equations, recorded in
-[02-model.md](02-model.md) §2.7 and `legacy/staged_core/coloring.py`.
+Original source: the author's colour-completion equations, recorded in the
+archived `02-model.md` §2.7 and `legacy/staged_core/coloring.py`. The same
+derivation is restated in full above in this section, so the reader needs
+nothing from the archive.
 
 ---
 
@@ -302,7 +304,7 @@ Consequences worth stating plainly:
 
 ---
 
-## 18.7 The other cell is not rigid — and it changes nothing
+## 18.7 The other cell is not rigid — and screening changes everything
 
 The 8358 cell (199 panels, 7 substations, 5 poles, replaceable roboport) was run
 through the same breadth-first search, from its own decoded network:
@@ -315,7 +317,8 @@ through the same breadth-first search, from its own decoded network:
 So rigidity is a property of the *cell*, not of the problem. The 8358 cell has a
 large packable neighbourhood.
 
-It does not help. Networks generated from scratch still never pack:
+At the time this was measured, it did not help. Networks generated from
+scratch never packed:
 
 | set | judged | pack |
 | --- | ---: | ---: |
@@ -325,9 +328,39 @@ It does not help. Networks generated from scratch still never pack:
 | **8358 cell, GPU from a random board** | 200 | **0** |
 | **8358 cell, CNN's top 200 of 20 256** | 200 | **0** |
 
-Both cells give the same answer: packable networks cluster tightly around the
-networks the original author found, and nothing this project generates from
-scratch has ever landed in such a cluster.
+At the time, both cells gave the same answer: packable networks cluster
+tightly around the networks the original author found, and nothing this
+project generated from scratch had ever landed in such a cluster.
+
+**That conclusion was sampling, not mathematics, and it did not survive
+better screening.** Cover propagation (doc 19) turned out to be cheap enough —
+a ~30 ms proof per candidate — to run over an entire generated pool rather
+than a spot sample, and once every candidate is actually screened before the
+solver sees it, from-scratch generation does produce packable networks:
+
+| cell | generated | survive screening | PACK |
+| --- | ---: | ---: | ---: |
+| 8358 (5 poles) | 20 256 | 2 215 (10.9%) | **34** |
+| 8316 (10 poles) | 82 | 0 (0.0%) | 0 |
+| 8316 (2 poles) | 608 | 62 (10.2%) | **4** |
+
+The middle row is the finding, not the failure: a 1x1 medium pole is the
+hardest object for a packing of 3x3 panels and 2x2 accumulators to close
+around, and the author's 8316 cell spends ten of them. Trading poles for
+substations keeps power, tile budget and roboport policy identical — 198
+panels, 168 accumulators, 30 network tiles, 8316.0 kW, in both cases — while
+making the packing tractable: `198p 5s` (5 substations + 10 poles, the
+author's network) versus `198p 7s` (7 substations + 2 poles). The design
+chart calls the 7-substation cell a "red herring" on the author's
+fewer-than-five-spare-tiles heuristic (§18.0); it packs anyway.
+
+So the 0/60, 0/89, 0/22, 0/200, 0/200 rows above are not wrong as
+measurements — they are exactly what an unscreened or thinly-sampled pool
+looks like for a cell whose only known packable networks form a tight
+cluster around ten poles. The fix was not a smarter generator; it was
+proving each candidate cheaply enough to afford proving all of them, and
+choosing a cell (fewer poles, more substations) that the packer finds less
+hostile in the first place.
 
 **The learned filter does not close the gap, and more data does not fix it.**
 The experiment was run twice, the second time with an order of magnitude more
@@ -370,10 +403,3 @@ Measured independently of that investigation: on 87 networks Stage B proved
 unpackable, presolve alone refuses **87**, mean 27 ms — and all three networks
 known to pack survive it. `backends/cpsat.presolve_refutes` exposes it as a
 filter.
-
-## 18.9 What is still missing
-
-Nothing here explains why a network that satisfies all of §18.1–18.4 fails. Of
-the first 20 refusals, 12 were presolve `INFEASIBLE` with no uncoverable tile —
-CP-SAT sees a contradiction in under 0.1 s that this document cannot state.
-Finding it would be worth more than any amount of search.

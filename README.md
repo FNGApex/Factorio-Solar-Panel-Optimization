@@ -124,7 +124,47 @@ tiling and false of a single pasted blueprint. Runs now set
 `constraints.standalone_power`, which judges power at the tile a building
 actually occupies; `tools/standalone_check.py` reports and draws any building
 that fails, and the search for a 25,000 kW tile that is standalone-correct is
-still open.
+still open. A 25,095 kW cell (9 poles, 239 panels + 81 accumulators) is not
+refuted by the counting bounds below and has a search in flight, standalone
+already proven INFEASIBLE, tiled still UNKNOWN — see `docs/15-status.md` §15.3.
+
+## Normal quality is closed, and two ceilings are now proven
+
+The original project's own problem — normal quality, a 50x50 tile — is now
+fully closed. Two counting bounds, `chart.reach_floor` and
+`chart.axis_span_floor` (`docs/18-stage-a-conditions.md` §18.0), refute every
+chart cell above 8358 kW at every substation count, and Stage B was already
+proven optimal given the 8358 network. So **8358.0 kW is PROVEN the ceiling
+for a 50x50 normal-quality tile with a replaced roboport** — no network and
+no packing can beat it.
+
+Getting there required finding the condition a Stage A network needs and
+neither doc had stated: **cover propagation**
+(`docs/19-packability-hypotheses.md`). A network can satisfy every rule this
+project could state — reach, roboport power, no overlap, connectivity, the
+colour cut — and still fail to pack, because a tile with one legal covering
+forces it, the forced placement removes options from its neighbours, and a
+cascade of such steps can leave some tile with none. Screened by that rule
+before the solver ever sees a candidate, generating networks from scratch
+stopped being hopeless: of 20,256 generated networks for the 8358 cell,
+2,215 survived screening and 34 packed.
+
+That screening produced **two tiles this project invented**, both proven
+optimal, both an exact 2500/2500 tile cover, and both sharing zero
+distributor positions with the tiles the original author published:
+
+| | `nauvis_normal_permanent_8316kw_invented` | `nauvis_normal_replaceable_8358kw_invented` |
+| --- | --- | --- |
+| Power | 8,316 kW | 8,358 kW |
+| Panels / accumulators | 198 / 168 | 199 / 165 |
+| Substations / poles | 7 / 2 | 7 / 5 |
+| Roboport | permanent, no swap | replaceable |
+
+The permanent-roboport tile is the practically important one: a design that
+is only optimal after the roboport is swapped out for accumulators asks the
+player to do surgery on every copy of the tile, and this one needs none. See
+`docs/18-stage-a-conditions.md` and `docs/19-packability-hypotheses.md` for
+the full derivation and measurements.
 
 ## Quickstart
 
@@ -179,8 +219,8 @@ Each subcommand's `--help` lists the rest.
 | `config/game_data.toml` | Every game constant, with its source and quote |
 | `config/runs/` | One TOML per run |
 | `tests/` | The pytest suite |
-| `docs/` | Reference documentation, 01–19, plus `docs/sessions/` for point-in-time session records |
-| `tools/` | Analysis scripts (trade-off charts) |
+| `docs/` | Reference documentation: 01, 03, 10–15, 17–19 (02, 04–09, 16 are archived), plus `docs/sessions/` for point-in-time session records |
+| `tools/` | Analysis scripts: trade-off charts, Stage A generation and search, the packability oracle and its learned surrogate, standalone-power checks |
 | `blueprints/` | Ready-to-paste Factorio blueprint strings |
 | `results/` | Solver output — local, gitignored |
 | `legacy/` | The original optimizer, unmaintained, kept for provenance |
@@ -195,8 +235,13 @@ research dossier behind every number in `game_data.toml`, and
 [`docs/12-legendary-geometry.md`](docs/12-legendary-geometry.md) explains why
 the legendary tile looks the way it does.
 [`docs/15-status.md`](docs/15-status.md) records what is proven, what is open,
-and what was tried and failed. Docs 04–09 document the legacy pipeline and are
-banner-marked as such.
+and what was tried and failed. [`docs/18-stage-a-conditions.md`](docs/18-stage-a-conditions.md)
+and [`docs/19-packability-hypotheses.md`](docs/19-packability-hypotheses.md)
+cover what a Stage A network must satisfy to pack, including the ceiling proof
+and the cover-propagation condition above. Docs 02, 04–09 and 16 documented
+the legacy pipeline; they have been archived to `archive/docs/` now that the
+maintained package covers the same ground, and are no longer part of what an
+assistant reads in this repository.
 
 ## Licence
 

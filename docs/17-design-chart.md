@@ -1,9 +1,8 @@
 # The design chart, and the full cycle
 
 This document describes the pipeline as the original author actually derived
-it, and how that derivation is now encoded in code. Read
-[`16-original-methodology.md`](16-original-methodology.md) first for the
-transcript summary it is built on.
+it, and how that derivation is now encoded in code. It builds on the
+transcript summary in the archived `16-original-methodology.md`.
 
 ## The one thing to get right
 

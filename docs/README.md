@@ -5,33 +5,40 @@ is a fork. The maintained solver is the config-driven package in
 `src/factorio_solar/`; the original HiGHS/scipy pipeline it grew out of is
 preserved under [`legacy/`](../legacy/README.md).
 
-Docs 01 and 03 cover the shared problem and the repository layout. Docs 02 and
-04–09 document the legacy pipeline and carry a banner saying so. Docs 10–15
-cover the maintained package: the parallelism analysis that motivated the
-rewrite, the verified Space Age data, the legendary geometry, the architecture,
-the tradeoff charts and the current results.
+Docs 01 and 03 cover the shared problem and the repository layout. Docs
+10–15 and 17–19 cover the maintained package: the parallelism analysis that
+motivated the rewrite, the verified Space Age data, the legendary geometry,
+the architecture, the tradeoff charts, the design chart, the Stage A
+packability conditions, and the current results. The retired HiGHS/scipy
+pipeline's own documentation (02, 04–09, 16) has been archived; see below.
 
 | Doc | Contents |
 | --- | --- |
 | [01-problem.md](01-problem.md) | What is being optimized, the Factorio physics, the constants |
-| [02-model.md](02-model.md) | *(legacy)* Variable layout, constraint blocks, the MILP algebra |
 | [03-repository-map.md](03-repository-map.md) | File-by-file map of the repo, both trees |
-| [04-entry-points.md](04-entry-points.md) | *(legacy)* Every runnable script, its knobs, its outputs |
-| [05-stage-b-objectives.md](05-stage-b-objectives.md) | *(legacy)* `legacy/objectives.py` constructors (packing / A+B) |
-| [06-stage-a-coverage.md](06-stage-a-coverage.md) | *(legacy)* `legacy/coverage_objectives.py` constructors (network planning) |
-| [07-staged-search.md](07-staged-search.md) | *(legacy)* `legacy/staged_solver_highs.py` + `legacy/staged_core/` metaheuristic |
-| [08-data-formats.md](08-data-formats.md) | *(legacy)* `.sol` formats, blueprint encoding, CSV artifacts |
-| [09-known-issues.md](09-known-issues.md) | Dead code paths found while reading, and which of them the fork removed |
 | [10-parallel-and-gpu.md](10-parallel-and-gpu.md) | Multi-core and GPU strategies with open-source solvers |
 | [11-legendary-data.md](11-legendary-data.md) | Confirmed Space Age quality data, with sources |
 | [12-legendary-geometry.md](12-legendary-geometry.md) | Rewriting the tile for legendary components |
 | [13-architecture.md](13-architecture.md) | The config-driven rewrite: packages, CLI, backends |
 | [14-tradeoff-charts.md](14-tradeoff-charts.md) | Panels-vs-network heatmaps, and how to read them |
 | [15-status.md](15-status.md) | Results, what is proven, what is open |
-| [16-original-methodology.md](16-original-methodology.md) | The author's own method, summarised from the video transcript |
 | [17-design-chart.md](17-design-chart.md) | The design chart encoded: chart cells, the parity theorem, the full cycle |
-| [19-packability-hypotheses.md](19-packability-hypotheses.md) | The missing condition found: cover propagation, why static hypotheses kept dying, and what is still open |
 | [18-stage-a-conditions.md](18-stage-a-conditions.md) | What a Stage A network must satisfy: the colour cut, the periodic certificate, uncoverable tiles, and how much of the gap they close |
+| [19-packability-hypotheses.md](19-packability-hypotheses.md) | The missing condition found: cover propagation, why static hypotheses kept dying, and what is still open |
+
+## Archived — the retired HiGHS/scipy pipeline
+
+- `02-model.md` — variable layout, constraint blocks, the MILP algebra
+- `04-entry-points.md` — every runnable script, its knobs, its outputs
+- `05-stage-b-objectives.md` — `legacy/objectives.py` constructors (packing / A+B)
+- `06-stage-a-coverage.md` — `legacy/coverage_objectives.py` constructors (network planning)
+- `07-staged-search.md` — `legacy/staged_solver_highs.py` + `legacy/staged_core/` metaheuristic
+- `08-data-formats.md` — `.sol` formats, blueprint encoding, CSV artifacts
+- `09-known-issues.md` — dead code paths found while reading, and which of them the fork removed
+- `16-original-methodology.md` — the author's own method, summarised from the video transcript
+
+These eight files live in `archive/docs/` and are excluded from what an
+assistant reads in this repository.
 
 ## Summary
 
