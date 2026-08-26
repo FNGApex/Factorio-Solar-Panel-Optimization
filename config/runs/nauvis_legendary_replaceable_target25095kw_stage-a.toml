@@ -3,8 +3,8 @@
 #   239 panels, 0 substations -> 81 accumulators + 4 credited, 9 spare
 #   9*239 + 4*81 + 9 + 16 = 2500  ->  25095.0 kW
 #
-# That is 105 kW above the best tile this project has verified in game (24990)
-# and 95 kW above the 25000 kW that 15.2 calls a hard ceiling.
+# That is 95 kW above the best tile this project has verified in game, the
+# 25000 kW that 15.2 calls a hard ceiling.
 #
 # The ceiling argument runs: exceeding 25000 needs p>=239, which leaves at most
 # 9 network tiles; a 9-tile network must be 9 pure poles, because substations

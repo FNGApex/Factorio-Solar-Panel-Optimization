@@ -152,8 +152,7 @@ def test_the_design_is_panel_bound_not_storage_bound(normal_board):
 BENCHMARK = [
     # run config, solved result, distributor, expected kW, expected gap
     ("nauvis_legendary_permanent_24885kw.toml", "nauvis_legendary_permanent_24885kw.json", 24885.0, 0.0),
-    ("nauvis_legendary_replaceable_24990kw.toml", "nauvis_legendary_replaceable_24990kw.json", 24990.0, 10.0),
-    ("nauvis_legendary_replaceable_24990kw.toml", "nauvis_legendary_replaceable_25000kw.json", 25000.0, 0.0),
+    ("nauvis_legendary_replaceable_25000kw.toml", "nauvis_legendary_replaceable_25000kw.json", 25000.0, 0.0),
 ]
 
 
@@ -174,7 +173,7 @@ def test_solver_output_scored_against_the_sweep(run, result, expected_kw,
 
 def test_the_legendary_sweep_finds_the_25000_kw_ceiling():
     """The video's method, at legendary, derives the 239/80 tile on its own."""
-    config = cfgmod.load(RUNS / "nauvis_legendary_replaceable_24990kw.toml")
+    config = cfgmod.load(RUNS / "nauvis_legendary_replaceable_25000kw.toml")
     board = video_bench.build(config, distributor="medium_pole",
                               panel_window=8, distributor_range=(10, 10))
     winner = board.best(network_tiles=0)

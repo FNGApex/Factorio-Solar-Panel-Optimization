@@ -1,4 +1,9 @@
-# Temporary-roboport variant of the canonical 50x50 problem.
+# Replaceable-roboport variant of the canonical 50x50 problem - the cell that
+# produced the 25 000 kW tile, which is the arithmetic ceiling for a credited
+# 50x50 and is standalone after the two-entity correction in docs/15.9.1.
+#
+# This file was previously named for 24 990 kW, the best figure it had reached
+# at the time. Same problem, better answer.
 #
 # A roboport's logistic (orange) area is exactly 50x50 tiles, and two roboports
 # join the same logistic network when their areas touch. A 50x50 tile with one
@@ -12,7 +17,7 @@
 extends = "../game_data.toml"
 
 [run]
-name = "nauvis_legendary_replaceable_24990kw"
+name = "nauvis_legendary_replaceable_25000kw"
 allow_unverified = false
 
 [constraints]

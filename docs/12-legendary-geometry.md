@@ -359,7 +359,11 @@ need building, so more floor goes to panels.
 | | panels | accumulators | power | kW/tile |
 | --- | --- | --- | --- | --- |
 | roboport as dead area | 237 | 84 | 24 885 | 9.9540 |
-| roboport credited as 4 | 238 | 80 (+4) | **24 990** | **9.9960** |
+| roboport credited as 4 | 238 | 80 (+4) | 24 990 | 9.9960 |
+| roboport credited as 4, at the ceiling | 239 | 80 (+4) | **25 000** | **10.0000** |
+
+The 238-panel row is the arithmetic for one panel short of the ceiling. The tile
+this project ships is the 239-panel row; see 15-status.md 15.9.1.
 
 **25 000 kW is the ceiling**, and it is reachable only at 239 panels. Proof:
 exceeding 25 000 needs `p >= 239` and `a >= 81`, costing

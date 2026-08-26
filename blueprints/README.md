@@ -17,18 +17,21 @@ is never committed by accident.
 
 | tile | power | quality | roboport | link |
 | --- | ---: | --- | --- | --- |
-| `nauvis_legendary_replaceable_24990kw` | 24 990 kW | legendary | replaceable | _pending_ |
-| `nauvis_legendary_permanent_24885kw` | 24 885 kW | legendary | permanent | _pending_ |
-| `nauvis_legendary_replaceable_25000kw` | 25 000 kW | legendary | replaceable | _pending_ |
+| `nauvis_legendary_replaceable_25000kw` | 25 000 kW | legendary | replaceable | <https://factoriobin.com/post/svqz2y> |
+| `nauvis_legendary_permanent_24885kw` | 24 885 kW | legendary | permanent | <https://factoriobin.com/post/l7zj6e> |
 | `nauvis_normal_permanent_8316kw_invented` | 8 316 kW | normal | permanent | _pending_ |
 | `nauvis_normal_replaceable_8358kw_invented` | 8 358 kW | normal | replaceable | _pending_ |
 
-**Which one to build.** `nauvis_legendary_replaceable_24990kw` is the best tile
-verified in game — 238 legendary solar panels, 80 legendary accumulators, 10
-legendary medium poles and one central legendary roboport, at 9.9960 kW/tile.
-The 25 000 kW tile reaches the arithmetic ceiling and is standalone after a
-two-entity hand correction; see `docs/15-status.md` §15.9.1, including the note
-that it is a hand modification of a solver result rather than a solver result.
+**Which one to build.** `nauvis_legendary_replaceable_25000kw` — 239 legendary
+solar panels, 80 legendary accumulators, 10 legendary medium poles and one
+central legendary roboport credited as four accumulators, at 10.0000 kW/tile.
+That is the arithmetic ceiling for a credited 50x50, it is verified in game, and
+it is standalone after a two-entity hand correction; see `docs/15-status.md`
+§15.9.1, including the note that it is a hand modification of a solver result
+rather than a solver result.
+
+If you want a tile that keeps its roboport, build
+`nauvis_legendary_permanent_24885kw` instead.
 
 **Which ones are ours.** The legendary tiles and the two `_invented` normal
 tiles were produced by this project. The normal-quality 8316 kW and 8358 kW

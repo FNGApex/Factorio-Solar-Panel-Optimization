@@ -12,7 +12,7 @@ config/
     nauvis_18x18_legendary_none_3150kw.toml                smallest optimal legendary tile
     nauvis_36x36_legendary_none_12915kw.toml               unconstrained reference tile
     nauvis_legendary_permanent_24885kw.toml                legendary components on the original grid
-    nauvis_legendary_replaceable_24990kw.toml              the tile to build (roboport credited)
+    nauvis_legendary_replaceable_25000kw.toml              the tile to build (roboport credited)
     nauvis_legendary_replaceable_target25000kw_mixed.toml  one substation in place of one pole
     nauvis_54x54_legendary_none_29190kw.toml               unconstrained reference tile
     nauvis_100x100_legendary_replaceable_96600kw.toml      four logistic cells

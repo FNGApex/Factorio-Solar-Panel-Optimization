@@ -12,7 +12,7 @@ from factorio_solar.backends import cpsat
 
 
 def _config():
-    return cfg.load("config/runs/nauvis_legendary_replaceable_24990kw.toml")
+    return cfg.load("config/runs/nauvis_legendary_replaceable_25000kw.toml")
 
 
 def test_physical_extent_does_not_wrap():
@@ -64,7 +64,7 @@ def test_standalone_run_rejects_a_placement_the_torus_would_allow():
 
 def test_shipped_tiling_configs_demand_standalone_power():
     """Every config whose blueprint is meant to be pasted carries the flag."""
-    for name in ("nauvis_legendary_permanent_24885kw", "nauvis_legendary_replaceable_24990kw",
+    for name in ("nauvis_legendary_permanent_24885kw", "nauvis_legendary_replaceable_25000kw",
                  "nauvis_legendary_none_target25000kw", "nauvis_100x100_legendary_replaceable_96600kw"):
         conf = cfg.load(f"config/runs/{name}.toml")
         assert conf.constraints.get("standalone_power") is True, name

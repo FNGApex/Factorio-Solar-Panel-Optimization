@@ -19,8 +19,8 @@ makes it a benchmark for the CP-SAT solver rather than a museum piece.
     uv run python tools/video_bench.py config/runs/nauvis_normal_permanent_8316kw.toml
 
     # the same test at legendary, then score what the solver actually found
-    uv run python tools/video_bench.py config/runs/nauvis_legendary_replaceable_24990kw.toml \
-        --against results/archive/nauvis_legendary_replaceable_24990kw.json
+    uv run python tools/video_bench.py config/runs/nauvis_legendary_replaceable_25000kw.toml \
+        --against results/archive/nauvis_legendary_replaceable_25000kw.json
 
     # draw it the way the video did
     uv run python tools/video_bench.py config/runs/nauvis_normal_permanent_8316kw.toml --plot out.png

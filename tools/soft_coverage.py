@@ -68,7 +68,7 @@ from factorio_solar import config as cfg
 from factorio_solar.backends.cpsat import powering_roots
 from factorio_solar.geometry import Torus
 
-CONFIG = "config/runs/nauvis_legendary_replaceable_24990kw.toml"
+CONFIG = "config/runs/nauvis_legendary_replaceable_25000kw.toml"
 PANELS, ACCUMULATORS = 239, 80
 OUT = Path("results/soft")
 

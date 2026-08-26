@@ -66,9 +66,9 @@ A 50x50 **all-legendary** tile:
 
 | | permanent roboport | temporary roboport |
 | --- | --- | --- |
-| Sustained power | 24,885 kW | **24,990 kW** |
-| Per tile | 9.9540 | **9.9960 kW/tile** |
-| Solar panels | 237 | **238** |
+| Sustained power | 24,885 kW | **25,000 kW** |
+| Per tile | 9.9540 | **10.0000 kW/tile** |
+| Solar panels | 237 | **239** |
 | Accumulators | 84 | **80** (+4 from the roboport) |
 | Medium poles | 10 | 10 |
 | Roboports | 1 (central) | 1 (central) |
@@ -80,16 +80,20 @@ in red any building left unpowered with the tile standing on its own.
 
 **24,885 kW — permanent roboport.** 237 solar panels, 84 accumulators, 10
 medium poles, 1 roboport. Blueprint:
-`nauvis_legendary_permanent_24885kw` ([blueprints/README.md](blueprints/README.md))
+`nauvis_legendary_permanent_24885kw` — <https://factoriobin.com/post/l7zj6e>
 
 ![24,885 kW tile, permanent roboport](docs/images/nauvis_legendary_permanent_24885kw_standalone.png)
 
-**24,990 kW — temporary roboport.** 238 solar panels, 80 accumulators, 10
+**25,000 kW — replaceable roboport.** 239 solar panels, 80 accumulators, 10
 medium poles, 1 roboport removed after construction and replaced by four
-accumulators. Blueprint:
-`nauvis_legendary_replaceable_24990kw` ([blueprints/README.md](blueprints/README.md))
+accumulators. This is the arithmetic ceiling for a credited 50x50 tile, and it
+is standalone after the two-entity correction described below. Blueprint:
+`nauvis_legendary_replaceable_25000kw` — <https://factoriobin.com/post/svqz2y>
 
-![24,990 kW tile, temporary roboport](docs/images/nauvis_legendary_replaceable_24990kw_standalone.png)
+![25,000 kW tile, fully standalone](docs/images/nauvis_legendary_replaceable_25000kw_ingame_standalone.png)
+
+An earlier 24,990 kW tile from the same cell is superseded by this one and no
+longer shipped: same quality, same roboport policy, one panel fewer.
 
 The original solved the same 50x50 problem at normal quality and produced 8316
 kW; this tile is that method carried into Space Age quality, where the different

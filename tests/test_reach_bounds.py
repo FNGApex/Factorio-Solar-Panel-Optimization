@@ -102,12 +102,12 @@ def test_the_ceiling_is_the_strongest_unrefuted_cell(replaceable, permanent):
 
 
 def test_the_legendary_ceiling_is_above_the_verified_tile():
-    """25095 kW survives every proof the project has, 24990 kW is built.
+    """25095 kW survives every proof the project has, 25000 kW is built.
 
     This is the gap the sweep exists to surface. If a later session refutes the
     239-panel cell, this test is the one that should change.
     """
-    config = cfg.load(RUNS / "nauvis_legendary_replaceable_24990kw.toml")
+    config = cfg.load(RUNS / "nauvis_legendary_replaceable_25000kw.toml")
     top = chartmod.ceiling(config)
     assert float(top.power_kw) == 25095.0
     assert top.panels == 239

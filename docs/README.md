@@ -66,6 +66,7 @@ The fork replaces that pipeline with a single configuration-driven CP-SAT
 model. Its headline result is a 50x50 all-legendary tile at 24,885 kW (9.9540
 kW/tile): 237 solar panels, 84 accumulators, 10 medium poles, 1 central
 roboport and no substations. Crediting the roboport as the four accumulators
-that replace it once the farm is built gives 24,990 kW (9.9960 kW/tile) at 238
-panels and 80 accumulators. See [12-legendary-geometry.md](12-legendary-geometry.md)
+that replace it once the farm is built gives 25,000 kW (10.0000 kW/tile) at 239
+panels and 80 accumulators — the arithmetic ceiling, standalone after the
+two-entity correction of 15.9.1. See [12-legendary-geometry.md](12-legendary-geometry.md)
 and [15-status.md](15-status.md).

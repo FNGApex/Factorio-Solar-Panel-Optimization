@@ -15,7 +15,7 @@ from factorio_solar import config as cfg
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAIN = ROOT / "config" / "runs" / "nauvis_legendary_permanent_24885kw.toml"
-CREDITED = ROOT / "config" / "runs" / "nauvis_legendary_replaceable_24990kw.toml"
+CREDITED = ROOT / "config" / "runs" / "nauvis_legendary_replaceable_25000kw.toml"
 
 
 def test_default_is_no_credit():
@@ -54,8 +54,8 @@ def test_credit_does_not_change_the_ratio():
 
 
 @pytest.mark.parametrize("panels,accumulators,expected", [
-    (239, 80, 25000),      # the arithmetic optimum
-    (238, 80, 24990),
+    (239, 80, 25000),      # the arithmetic optimum, and the tile that is built
+    (238, 80, 24990),      # one panel short - an arithmetic point, not a tile
     (237, 80, 24885),
 ])
 def test_known_points(panels, accumulators, expected):

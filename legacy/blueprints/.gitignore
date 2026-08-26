@@ -1,0 +1,12 @@
+# The original author's blueprint strings are not committed here.
+#
+# They are his published work and his own repository does not commit them
+# either - it ships the encoder (`print_blueprint.py`, `support/blueprints.py`)
+# and a solver variable dump, never a string. Mirroring them into this fork
+# would be presumptuous as well as bad practice on GitHub.
+#
+# README.md in this directory keeps what actually matters for verification:
+# the decoded coordinates, entity counts, the roboport-credit arithmetic and
+# the torus-cover result. `tools/verify_legacy_tile.py` reproduces all of it
+# from a string you supply yourself.
+*.txt

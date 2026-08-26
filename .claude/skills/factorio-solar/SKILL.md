@@ -84,7 +84,7 @@ emits nothing until a complete solution lands, so silence is not evidence —
 not of difficulty, not of infeasibility. Do not read a quiet log as a result.
 
 **Warm starts work when the hint solves the same model.** Reloading the
-238-panel tile reaches 24 990 kW in 0.2 s instead of rediscovering it. Do not
+239-panel tile reaches 25 000 kW in 0.2 s instead of rediscovering it. Do not
 hint a complete assignment into a *different* model: the 100x100 spent 18
 minutes on hint repair for zero incumbents.
 
@@ -219,17 +219,18 @@ this and feeds the objective.
 | run | kW | kW/tile | status | solve time |
 | --- | --- | --- | --- | --- |
 | `nauvis_normal_permanent_8316kw` (original problem) | 8 316 | 3.3264 | published reference | — |
-| **`nauvis_legendary_replaceable_24990kw`** | **24 990** | **9.9960** | **best verified, in game** | — |
-| `nauvis_legendary_replaceable_25000kw` | 25 000 | 10.0000 | needs a neighbour below | ~5 h |
+| **`nauvis_legendary_replaceable_25000kw`** | **25 000** | **10.0000** | **best verified, in game; standalone after the 15.9.1 hand fix** | ~5 h |
 | `nauvis_legendary_permanent_24885kw` (permanent roboport) | 24 885 | 9.9540 | proven optimal, verified in game | 208 s |
 | `nauvis_18x18_legendary_none_3150kw` (reference) | 3 150 | 9.7222 | proven optimal | 0.7 s |
 | `nauvis_36x36_legendary_none_12915kw` (reference) | 12 915 | 9.9653 | proven optimal | 10.7 s |
 | `nauvis_54x54_legendary_none_29190kw` (reference) | 29 190 | 10.0103 | proven optimal | 349 s |
 
 The ceiling on the 50x50 is **25 000 kW (10.0000 kW/tile)** with the roboport
-credited as 4 accumulators. A 239-panel layout reaches it, but two of its
-buildings sit below the tile box and stay dark until a neighbour is placed
-underneath, so the best tile that stands alone is still 24 990 kW. See docs/15 15.9.
+credited as 4 accumulators, and a 239-panel layout attains it. Two of its
+buildings sat below the tile box and were dark when the tile stood alone; moving
+them to their other wrapped positions fixed that at no cost, so the tile is
+standalone. See docs/15 15.9.1 - and note that it is a hand correction of a
+solver result, not something the solver was asked for.
 
 **Judge power where the entity sits, not where it wraps.** A 3x3 anchored on
 the last row occupies rows 49..51; on the torus that wraps to rows 0..1 and a
