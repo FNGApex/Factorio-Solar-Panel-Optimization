@@ -284,6 +284,36 @@ def chart(config, panels, substations) -> list[Cell]:
     return [cell(config, p, s) for p in panels for s in substations]
 
 
+def admissible(config, panels=None, substations=None) -> list[Cell]:
+    """Every cell no PROOF rules out, strongest power first.
+
+    ``viable`` filters on the author's heuristic verdicts, which is the right
+    question when choosing what to hand a solver. This asks the harder one:
+    what does the mathematics still permit? A cell survives here unless it does
+    not fit, fails the parity theorem, or fails a reach bound - all three of
+    which are proofs.
+
+    The first entry is therefore a CEILING. Nothing above it is reachable by
+    any network at any composition, so it says how much is still on the table
+    for a given planet, quality and roboport policy without running a solver.
+    """
+    if panels is None:
+        panels = range(1, config.area // config.solar.size ** 2 + 1)
+    if substations is None:
+        substations = range(0, config.area // config.substation.size ** 2 + 1)
+    refuted = {Verdict.NO_FIT, Verdict.IMPOSSIBLE, Verdict.IMPOSSIBLE_REACH}
+    kept = [c for c in chart(config, panels, substations)
+            if c.verdict not in refuted]
+    return sorted(kept, key=lambda c: (-c.power_kw, c.substations,
+                                       -c.spare_tiles))
+
+
+def ceiling(config) -> Cell | None:
+    """The most powerful cell no proof rules out. `None` if none survives."""
+    best = admissible(config)
+    return best[0] if best else None
+
+
 def viable(cells, *, allow_tight: bool = True) -> list[Cell]:
     """Cells worth handing to a solver, strongest power first.
 

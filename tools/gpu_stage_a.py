@@ -650,7 +650,7 @@ def anneal(geometry, *, batch, steps, subs_count, poles_count, seed,
 
 # --- exact verification, on the CPU ---------------------------------------
 
-def verify(config, substations, poles):
+def verify(config, substations, poles, cell=None):
     """Re-check a GPU network with the package's own exact tests.
 
     The GPU score is a fast surrogate. Everything it claims is re-derived here
@@ -683,6 +683,18 @@ def verify(config, substations, poles):
     pattern = netmod.colour_pattern(config, pole_roots)
     if not netmod.admits_colour_completion(pattern):
         return False, f"colour pattern {pattern} admits no panel completion"
+
+    # The last and strongest of the cheap tests: cover propagation (docs/19).
+    # Run to a fixpoint it refuses essentially every network Stage B refuses,
+    # for about 30 ms, so a network that survives it is worth an oracle call in
+    # a way one that has only passed the geometric conditions is not.
+    if cell is not None:
+        from factorio_solar.backends import cpsat
+
+        if cpsat.presolve_refutes(config, substations=sub_roots,
+                                  medium_poles=pole_roots, panels=cell.panels,
+                                  accumulators=cell.accumulators):
+            return False, "refuted by cover propagation"
     return True, "ok"
 
 
@@ -720,6 +732,10 @@ def main(argv=None) -> int:
                              "instead of from a random board; takes a "
                              "gpu_stage_a.py file or an oracle_dataset.py "
                              "JSONL, from which only accepted rows are used")
+    parser.add_argument("--propagation", action="store_true",
+                        help="also run cover propagation on each emitted "
+                             "network (~30 ms each, docs/19); refuses nearly "
+                             "everything the oracle would refuse")
     parser.add_argument("--report", type=int, default=250)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -762,7 +778,8 @@ def main(argv=None) -> int:
 
     verified = []
     for substations, poles in solved:
-        ok, reason = verify(config, list(substations), list(poles))
+        ok, reason = verify(config, list(substations), list(poles),
+                            cell if args.propagation else None)
         if ok:
             verified.append({"substations": [list(p) for p in substations],
                              "medium_poles": [list(p) for p in poles]})

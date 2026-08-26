@@ -103,6 +103,8 @@ class Outcome:
     accumulators: int = 0
     network: str = ""
     network_tiles: int = 0
+    ceiling_kw: float = 0.0
+    ceiling_cell: str = ""
     proven_optimal: bool = False
     seconds: float = 0.0
     ratio: str = ""
@@ -157,6 +159,17 @@ def execute(job: Job, config_path: Path, out_dir: Path, *, dry_run: bool,
 
     outcome.ratio = str(config.power.accumulator_ratio)
     outcome.flow_limited = config.power.flow_is_binding
+
+    # What is still on the table, before any solver runs. `chart.ceiling`
+    # returns the strongest cell that no PROOF rules out - not the strongest
+    # the author's heuristics like - so the gap between it and the solved
+    # figure is the honest remaining headroom for this planet and quality.
+    from . import chart as chart_module
+
+    best = chart_module.ceiling(config)
+    if best is not None:
+        outcome.ceiling_kw = float(best.power_kw)
+        outcome.ceiling_cell = f"{best.panels}p {best.substations}s"
 
     try:
         substations, poles = network_module.build(config)
@@ -243,9 +256,10 @@ def execute(job: Job, config_path: Path, out_dir: Path, *, dry_run: bool,
 def report(outcomes: list[Outcome]) -> str:
     """A markdown summary table."""
     header = (
-        "| planet | preset | status | kW | kW/tile | panels | accum | "
-        "network | N_a/N_p | flow-limited | optimal | s |\n"
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: |"
+        "| planet | preset | status | kW | ceiling kW | headroom | kW/tile | "
+        "panels | accum | network | N_a/N_p | flow-limited | optimal | s |\n"
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | "
+        "--- | --- | --- | ---: |"
     )
     rows = []
     for outcome in outcomes:
@@ -253,6 +267,8 @@ def report(outcomes: list[Outcome]) -> str:
             rows.append(
                 f"| {outcome.job.planet} | {outcome.job.preset} | "
                 f"{outcome.status} | {outcome.power_kw:.0f} | "
+                f"{outcome.ceiling_kw:.0f} | "
+                f"{outcome.ceiling_kw - outcome.power_kw:.0f} | "
                 f"{outcome.kw_per_tile:.4f} | {outcome.panels} | "
                 f"{outcome.accumulators} | "
                 f"{outcome.network} x{outcome.network_tiles} | "
@@ -263,7 +279,8 @@ def report(outcomes: list[Outcome]) -> str:
         else:
             rows.append(
                 f"| {outcome.job.planet} | {outcome.job.preset} | "
-                f"**{outcome.status}** | — | — | — | — | "
+                f"**{outcome.status}** | — | "
+                f"{outcome.ceiling_kw:.0f} | — | — | — | — | "
                 f"{outcome.network or '—'} | {outcome.ratio or '—'} | — | — | — |"
             )
     return "\n".join([header, *rows])

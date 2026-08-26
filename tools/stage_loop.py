@@ -73,6 +73,13 @@ def oracle(config, substations, poles, cell, *, seconds: float, workers: int):
     decision problem, which is what makes it cheap. ``None`` means the solver
     ran out of time - undecided, not refuted.
     """
+    # Cover propagation first (docs/19): a ~30 ms proof that refuses almost
+    # every network the full solve refuses, and has never refused one that
+    # packs. It makes the scan an order of magnitude cheaper per candidate.
+    if cpsat.presolve_refutes(config, substations=substations,
+                              medium_poles=poles, panels=cell.panels,
+                              accumulators=cell.accumulators):
+        return False, None
     try:
         model, handles = cpsat.build_stage_b(
             config, substations=substations, medium_poles=poles,

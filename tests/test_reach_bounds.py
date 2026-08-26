@@ -88,3 +88,27 @@ def test_the_published_cell_itself_is_not_refuted(replaceable):
     cell = chartmod.cell(replaceable, 199, 7)
     assert float(cell.power_kw) == 8358.0
     assert cell.verdict is not chartmod.Verdict.IMPOSSIBLE_REACH
+
+
+def test_the_ceiling_is_the_strongest_unrefuted_cell(replaceable, permanent):
+    """`chart.ceiling` is what the sweep reports as remaining headroom.
+
+    It must agree with what the bounds prove, and it must not be the author's
+    heuristic answer: a cell the heuristics dislike still counts if no proof
+    touches it.
+    """
+    assert float(chartmod.ceiling(replaceable).power_kw) == 8358.0
+    assert float(chartmod.ceiling(permanent).power_kw) == 8316.0
+
+
+def test_the_legendary_ceiling_is_above_the_verified_tile():
+    """25095 kW survives every proof the project has, 24990 kW is built.
+
+    This is the gap the sweep exists to surface. If a later session refutes the
+    239-panel cell, this test is the one that should change.
+    """
+    config = cfg.load(RUNS / "nauvis_legendary_replaceable_24990kw.toml")
+    top = chartmod.ceiling(config)
+    assert float(top.power_kw) == 25095.0
+    assert top.panels == 239
+    assert top.verdict is not chartmod.Verdict.IMPOSSIBLE_REACH
