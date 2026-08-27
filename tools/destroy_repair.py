@@ -216,6 +216,277 @@ def _print(message: str) -> None:
     print(f"  {message}", flush=True)
 
 
+def _edge_shape(config, torus, left, right):
+    """Classify a wire edge by its SMALLER tile offset, as the author does.
+
+    minor 0 -> "axial" (same row or column), <=2 -> "shallow", <=4 ->
+    "moderate", else "deep". Returns None when the two are out of wire reach.
+    """
+    reach = float(config.medium_pole.wire_reach)
+    lrow, lcol = torus.coordinate(left)
+    rrow, rcol = torus.coordinate(right)
+    drow = abs(lrow - rrow)
+    dcol = abs(lcol - rcol)
+    drow = min(drow, config.rows - drow)
+    dcol = min(dcol, config.cols - dcol)
+    if math.hypot(drow, dcol) > reach:
+        return None
+    minor = min(drow, dcol)
+    if minor == 0:
+        return "axial"
+    if minor <= 2:
+        return "shallow"
+    if minor <= 4:
+        return "moderate"
+    return "deep"
+
+
+def _shape_counts(config, torus, poles):
+    counts = {"axial": 0, "shallow": 0, "moderate": 0, "deep": 0}
+    degree = {p: 0 for p in poles}
+    for i, left in enumerate(poles):
+        for right in poles[i + 1:]:
+            shape = _edge_shape(config, torus, left, right)
+            if shape is not None:
+                counts[shape] += 1
+                degree[left] += 1
+                degree[right] += 1
+    return counts, degree
+
+
+def mobility(config, subs, poles, *, cap=400):
+    """How many feasible single-pole relocations this network has.
+
+    The number that explains the whole search. Measured 2026-08-26:
+
+        author's packable network   473 reach-safe candidates ->  14 feasible
+        our best unseeded start      79                       ->   a few
+        our second start            304                       ->   0
+        our third start               3                       ->   0
+
+    Most of what the annealer emits is not merely hard to improve - it is an
+    ISOLATED POINT, with no feasible neighbour in any direction. No local
+    operator can move such a network, which is why descent stalls, why
+    destroy-and-repair only sometimes bites, and why the skew walk cannot take
+    even its first step. The author's network sits in a mobile region instead.
+
+    Cheap enough to use for start SELECTION, which matters because penalty does
+    not predict outcome (the run that reached 6.73 started at 11.97, the worst
+    of its five).
+    """
+    torus = _STATE["torus"]
+    current = set(poles)
+    feasible = tested = 0
+    for old in sorted(current):
+        neighbours = {o for o in current if o != old
+                      and _edge_shape(config, torus, old, o) is not None}
+        if not neighbours:
+            continue
+        covered = np.zeros(torus.area, dtype=bool)
+        for other in current - {old}:
+            covered[torus.window(other, *_STATE["pole_window"])] = True
+        for root in subs:
+            covered[torus.window(root, *_STATE["substation_window"])] = True
+        must = np.zeros(torus.area, dtype=bool)
+        must[torus.window(old, *_STATE["pole_window"])] = True
+        must &= ~covered
+        for root in range(torus.area):
+            if root == old:
+                continue
+            if not any(_edge_shape(config, torus, root, a) is not None
+                       for a in neighbours):
+                continue
+            reaches = np.zeros(torus.area, dtype=bool)
+            reaches[torus.window(root, *_STATE["pole_window"])] = True
+            if (must & ~reaches).any():
+                continue
+            tested += 1
+            trial = sorted((current - {old}) | {root})
+            ok, _why = exact_conditions(
+                config,
+                [tuple(torus.coordinate(r)) for r in subs],
+                [tuple(torus.coordinate(r)) for r in trial])
+            if ok:
+                feasible += 1
+            if tested >= cap:
+                return feasible, tested
+    return feasible, tested
+
+
+def _mobility_job(job):
+    index, subs, poles = job
+    feasible, tested = mobility(_STATE["config"], subs, poles)
+    return index, feasible, tested
+
+
+def skew_walk(config, subs, poles, duals, rng, *, beam_width=12,
+              min_depth=3, max_depth=6, candidates_per_state=40):
+    """Walk the network through EXACT-FEASIBLE states, one pole swap at a time.
+
+    This is the operator the destroy-and-repair port was missing, and it is a
+    different idea entirely. Destroy-and-repair tears out several poles and
+    hopes to rebuild back into feasibility, passing THROUGH infeasibility on the
+    way - which is why tearing out 2-4 repaired 0 of 60. The author never
+    leaves the feasible set: each step is a 1-for-1 relocation whose result is
+    re-checked against every exact condition, and a step is only taken if it
+    lands feasible. A chain of 3-6 such steps reaches places one step cannot,
+    which is also why single-move descent stalls at 1-10% valid neighbours with
+    no improvement among them.
+
+    Two structural rules, both his:
+
+    * the relocated pole must be wire-connected to the **active region** - the
+      connected set of poles this walk has already touched - so the walk works
+      one neighbourhood rather than scattering;
+    * the first step must start from a pole that has an *axial* neighbour,
+      anchoring the walk on the spacing-7 chains the network is built from.
+
+    Scoring is geometric first and dual second, in his proportions: shallow
+    skew is rewarded (+20) and staying axial penalised (-8), because the parent
+    is already highly axial and progress means skewing off it - hence "skew
+    walk". The dual only breaks ties (0.02), and it is the cheap part: scoring a
+    candidate needs no LP, so the beam explores on geometry and the penalty is
+    solved once, at the end, for the states that survive.
+    """
+    torus = _STATE["torus"]
+    depth_target = rng.randint(min_depth, max_depth)
+    parent_poles = frozenset(poles)
+    parent_counts, _ = _shape_counts(config, torus, list(poles))
+
+    occupied_static = set()
+    for root in subs:
+        occupied_static.update(int(t) for t in
+                               torus.footprint(root, config.substation.size))
+    for row, column in config.roboport_positions:
+        occupied_static.update(int(t) for t in torus.footprint(
+            torus.index(row, column), config.roboport.size))
+
+    # (score, poles, active region, replaced-from-parent)
+    beam = [(0.0, tuple(poles), frozenset(), frozenset())]
+    deepest = []
+
+    for depth in range(1, depth_target + 1):
+        states = {}
+        for _score, current, active, replaced in beam:
+            current_set = set(current)
+            untouched = current_set & parent_poles
+            for old in sorted(untouched):
+                neighbours = {o for o in current_set if o != old
+                              and _edge_shape(config, torus, old, o) is not None}
+                if not active:
+                    if not any(_edge_shape(config, torus, old, o) == "axial"
+                               for o in neighbours):
+                        continue
+                    anchors = neighbours
+                else:
+                    anchors = set(active) - {old}
+                    if not any(_edge_shape(config, torus, old, o) is not None
+                               for o in anchors):
+                        continue
+                if not anchors:
+                    continue
+
+                blocked = set(occupied_static)
+                for other in current_set - {old}:
+                    blocked.update(int(t) for t in
+                                   torus.footprint(other,
+                                                   config.medium_pole.size))
+
+                # Whatever `old` was the ONLY distributor reaching, the
+                # replacement has to reach too, or the layout loses placement
+                # reach and no later step can win it back. Without this filter
+                # every one of 160 sampled candidates was rejected for exactly
+                # that - the same wall single-move descent hits, where 68% of
+                # moves break reach. It is a cheap necessary condition, so it
+                # runs before the exact check rather than after.
+                covered_by_others = np.zeros(torus.area, dtype=bool)
+                for other in current_set - {old}:
+                    covered_by_others[
+                        torus.window(other, *_STATE["pole_window"])] = True
+                for root in subs:
+                    covered_by_others[
+                        torus.window(root,
+                                     *_STATE["substation_window"])] = True
+                must_cover = np.zeros(torus.area, dtype=bool)
+                must_cover[torus.window(old, *_STATE["pole_window"])] = True
+                must_cover &= ~covered_by_others
+
+                # Only roots that keep the walk connected are worth testing, and
+                # they are ranked by dual mass before the expensive check so the
+                # exact conditions run on a few dozen rather than on 2500.
+                ranked = []
+                for root in range(torus.area):
+                    if root in blocked or root == old:
+                        continue
+                    if not any(_edge_shape(config, torus, root, a) is not None
+                               for a in anchors):
+                        continue
+                    window = torus.window(root, *_STATE["pole_window"])
+                    reaches = np.zeros(torus.area, dtype=bool)
+                    reaches[window] = True
+                    if (must_cover & ~reaches).any():
+                        continue
+                    ranked.append((float(duals[window].sum()), root))
+                ranked.sort(reverse=True)
+
+                for _mass, root in ranked[:candidates_per_state]:
+                    trial = tuple(sorted((current_set - {old}) | {root}))
+                    if trial in states:
+                        continue
+                    ok, _why = exact_conditions(
+                        config,
+                        [tuple(torus.coordinate(r)) for r in subs],
+                        [tuple(torus.coordinate(r)) for r in trial])
+                    if not ok:
+                        continue
+                    removed = parent_poles - set(trial)
+                    if len(removed) != depth or not replaced <= removed:
+                        continue
+
+                    region = ({root} | (set(active) - {old}) | neighbours) \
+                        & set(trial)
+                    connected, frontier = {root}, [root]
+                    while frontier:
+                        node = frontier.pop()
+                        for other in region - connected:
+                            if _edge_shape(config, torus, node,
+                                           other) is not None:
+                                connected.add(other)
+                                frontier.append(other)
+
+                    counts, degree = _shape_counts(config, torus,
+                                                   sorted(connected))
+                    whole, whole_degree = _shape_counts(config, torus,
+                                                        list(trial))
+                    leaves = sum(1 for v in whole_degree.values() if v == 1)
+                    degree_two = sum(1 for v in whole_degree.values() if v == 2)
+                    old_window = torus.window(old, *_STATE["pole_window"])
+                    new_window = torus.window(root, *_STATE["pole_window"])
+                    dual_delta = float(duals[new_window].sum()
+                                       - duals[old_window].sum())
+                    score = (20.0 * counts["shallow"]
+                             + 8.0 * counts["moderate"]
+                             - 8.0 * counts["axial"]
+                             - 12.0 * counts["deep"]
+                             + 6.0 * (parent_counts["axial"] - whole["axial"])
+                             + 3.0 * degree_two
+                             - 3.0 * leaves
+                             + 0.02 * dual_delta
+                             + rng.random() * 1e-6)
+                    states[trial] = (score, trial, frozenset(connected),
+                                     frozenset(removed))
+
+        beam = sorted(states.values(), key=lambda t: t[0], reverse=True)
+        beam = beam[:beam_width]
+        if not beam:
+            break
+        deepest = beam
+
+    if not deepest:
+        return None
+    return [list(state[1]) for state in deepest]
+
+
 def _pole_graph(config, poles):
     """Wire adjacency over the medium poles, with axial edges marked.
 
@@ -298,11 +569,33 @@ def _snake_destroy_set(config, poles, count, rng):
 def _attempt(job):
     """One destroy-and-repair, scored. Returns None when repair fails."""
     (subs, poles, duals, seed, destroy_min, destroy_max, attempts,
-     snake_probability) = job
+     snake_probability, skew_probability) = job
     config = _STATE["config"]
     torus = _STATE["torus"]
     rng = random.Random(seed)
     duals = np.asarray(duals)
+
+    if rng.random() < skew_probability:
+        walked = skew_walk(config, list(subs), list(poles), duals, rng)
+        if walked:
+            best = None
+            for candidate in walked:
+                try:
+                    value = penmod.penalty(config, list(subs), candidate,
+                                           standalone=_STATE["standalone"])
+                except Exception:
+                    continue
+                if math.isfinite(value) and (best is None or value < best[0]):
+                    best = (value, candidate)
+            if best is not None:
+                value, candidate = best
+                _v, duals_out = penmod.penalty_with_duals(
+                    config, list(subs), candidate,
+                    standalone=_STATE["standalone"])
+                return (value, list(subs), candidate, duals_out.tolist(),
+                        "skew")
+        # A network with no feasible single-pole move cannot be walked at all.
+        # Fall through to destroy-and-repair rather than burn the proposal.
 
     for _ in range(attempts):
         count = rng.randint(destroy_min, destroy_max)
@@ -378,6 +671,23 @@ def main(argv=None) -> int:
     parser.add_argument("--attempts", type=int, default=6,
                         help="retries inside one proposal before giving up")
     parser.add_argument("--destroy-min", type=int, default=1)
+    parser.add_argument("--order-by", choices=("penalty", "mobility"),
+                        default="mobility",
+                        help="how to pick which starts to work. `penalty` is "
+                             "the obvious choice and demonstrably the wrong "
+                             "one - the run that reached 6.73 began at 11.97, "
+                             "the WORST of its five. `mobility` counts feasible "
+                             "single-pole relocations first and works the "
+                             "movable networks: most of the pool is an isolated "
+                             "point with zero feasible neighbours, which no "
+                             "local operator can move at all")
+    parser.add_argument("--skew-probability", type=float, default=0.5,
+                        help="share of proposals that use the beam skew walk "
+                             "instead of destroy-and-repair. The walk never "
+                             "leaves the feasible set - each step is a 1-for-1 "
+                             "pole relocation re-checked against every exact "
+                             "condition - which is the whole reason it can go "
+                             "where destroy-and-repair cannot")
     parser.add_argument("--snake-probability", type=float, default=0.0,
                         help="share of destroy sets that are a CONNECTED axial "
                              "run of poles rather than a random handful. "
@@ -418,7 +728,28 @@ def main(argv=None) -> int:
     standalone = args.power == "standalone"
     cell = chartmod.cell(config, int(config.network["panels"]),
                          int(config.network["substations"]))
-    ranked = json.loads(args.ranked.read_text())["ranked"][:args.starts]
+    ranked = json.loads(args.ranked.read_text())["ranked"]
+    pool_size = len(ranked)
+    if args.order_by == "mobility":
+        scan = ranked[:max(args.starts * 4, args.starts)]
+        cols_ = config.cols
+        jobs = [(i, [r * cols_ + c for r, c in e["network"]["substations"]],
+                 [r * cols_ + c for r, c in e["network"]["medium_poles"]])
+                for i, e in enumerate(scan)]
+        print(f"scanning {len(jobs)} candidate start(s) for mobility ...",
+              flush=True)
+        with ProcessPoolExecutor(max_workers=args.workers, initializer=_init,
+                                 initargs=(str(args.config),
+                                           standalone)) as scanner:
+            scored = list(scanner.map(_mobility_job, jobs, chunksize=1))
+        by_index = {i: (f, t) for i, f, t in scored}
+        movable = sum(1 for _, f, _ in scored if f > 0)
+        print(f"  {movable} of {len(scored)} have ANY feasible single-pole "
+              f"move; the rest are isolated points", flush=True)
+        order = sorted(range(len(scan)), key=lambda i: (-by_index[i][0],
+                                                        scan[i]["penalty"]))
+        ranked = [dict(scan[i], mobility=by_index[i][0]) for i in order]
+    ranked = ranked[:args.starts]
 
     print(f"config      {config.name}")
     print(f"cell        {cell.describe()}")
@@ -429,6 +760,8 @@ def main(argv=None) -> int:
           f"{args.attempts} repair attempts per proposal")
     print(f"snake       {args.snake_probability:.0%} of destroy sets are a "
           f"connected axial pole run")
+    print(f"skew walk   {args.skew_probability:.0%} of proposals, beam 12, "
+          f"depth 3-6, always feasible")
     print(f"scheduling  asynchronous, rolling window of {args.workers * 2} "
           f"proposals on {args.workers} worker(s)")
     print(f"budget      {args.iterations} proposals per start, patience "
@@ -523,7 +856,8 @@ def main(argv=None) -> int:
                                    (subs, poles, duals,
                                     rng.randrange(1 << 30),
                                     args.destroy_min, args.destroy_max,
-                                    args.attempts, args.snake_probability))
+                                    args.attempts, args.snake_probability,
+                                    args.skew_probability))
 
             for _ in range(window):
                 inflight.add(submit())

@@ -381,6 +381,55 @@ budget turns a nearly-rigid packing into a tractable one.
    otherwise be re-tried: the operator is right, the repair behind it is too
    weak to use it.
 
+   ### The skew walk, and the measurement that reframes the whole search
+
+   The author's `_exact_skew_walk_candidate` is not destroy-and-repair at all.
+   It walks the network through **exact-feasible states**: each step is a
+   1-for-1 pole relocation, re-checked against every exact condition, required
+   to connect to the *active region* the walk has already touched, with a beam
+   of 12 keeping the best partial walks over depth 3-6. It never passes through
+   infeasibility. Destroy-and-repair does, which is why tearing out 2-4 poles
+   repairs 0 of 60.
+
+   Ported as `skew_walk` in `tools/destroy_repair.py`. It needed one addition
+   his code gets from a different constraint set: a candidate must cover
+   whatever the removed pole was the ONLY distributor reaching, or the layout
+   loses placement reach. Without that filter all 160 sampled candidates were
+   rejected for exactly that. With it the walk returns 12 feasible end states in
+   about a second — on the networks where it can start at all.
+
+   **And that is the finding.** Counting every reach-safe single-pole
+   relocation and testing each against the exact conditions:
+
+   | network | reach-safe candidates | feasible |
+   | --- | ---: | ---: |
+   | the author's packable network | 473 | **14** |
+   | our best unseeded start | 79 | a few |
+   | our second start | 304 | **0** |
+   | our third start | 3 | **0** |
+
+   For our second start, **all 304** fail — 296 on "not one network on the
+   torus", 8 on colour. Most of what the annealer emits is not merely hard to
+   improve: it is an **isolated point**, with no feasible neighbour in any
+   direction. No local operator can move such a network, and that single fact
+   explains the whole session — why descent stalls, why destroy-and-repair only
+   sometimes bites, and why the skew walk cannot take its first step.
+
+   The author's network sits in a mobile region instead, and it is also far more
+   *axial*: 6 axial edges with all 10 poles axially connected, against 1-6 edges
+   and 2-8 poles for ours. Mobility and structure travel together.
+
+   Two consequences, both acted on:
+
+   * `mobility()` counts feasible single-pole moves, and `--order-by mobility`
+     (now the default) works the movable networks first. Penalty is the obvious
+     ordering and the wrong one — the run that reached 6.730 began at 11.97, the
+     worst of its five, and in a later run the best mover started at 13.077.
+   * **The next real change is not another operator.** It is generating networks
+     with the author's structure in the first place — the chain-and-lattice
+     grammar of §12.3, proposal P2. A better local search cannot rescue a
+     starting set whose members have no neighbours.
+
 ## 8.4 The network is now searched jointly with the packing
 
 `cpsat.build_stage_b` takes the electric network as *given*. Every network mode
