@@ -350,6 +350,37 @@ budget turns a nearly-rigid packing into a tractable one.
    Together: load average 12.9 -> **32.15 of 32**, GPU 0% -> **90-94%**, and
    time-to-first-improvement 950 s -> 37 s.
 
+   ### The snake operator, ported and measured: it does not pay off yet
+
+   `_snake_destroy_set` in `tools/destroy_repair.py` is the author's
+   `_snake_destroy_set`: instead of tearing out a random handful, tear out a
+   CONNECTED run of poles, preferring *axial* edges — two poles that are
+   wire-connected and share a row or column exactly, which is his
+   `medium_edge_shape` classification and what picks out the spacing-7 runs.
+
+   The hypothesis was that a chain-shaped hole is rebuilt as a chain, so the
+   periodic certificate survives. **Half of that is true and it still loses**,
+   at destroy 2-3 over 80 proposals each:
+
+   | destroy set | valid | unrepairable | "not one network" |
+   | --- | ---: | ---: | ---: |
+   | random | 1 / 80 | 29 | **48** |
+   | snake | 0 / 80 | **41** | **29** |
+
+   Snake does what it was meant to — winding failures fall from 48 to 29 — but
+   it moves the cost rather than removing it: tearing out a whole chain strips a
+   region's placement reach in one go, so the greedy repair cannot close the
+   hole at all 41 times instead of 29. Net validity is no better.
+
+   The missing half is his repair, not his destroy set: he pairs the snake with
+   a **beam search** (`beam_width = max(12, snake_attempts)`), which can back
+   out of a bad partial rebuild where a greedy pass cannot. Until that is
+   ported, `--snake-probability` defaults to 0.
+
+   Recorded because it is exactly the kind of plausible idea that would
+   otherwise be re-tried: the operator is right, the repair behind it is too
+   weak to use it.
+
 ## 8.4 The network is now searched jointly with the packing
 
 `cpsat.build_stage_b` takes the electric network as *given*. Every network mode

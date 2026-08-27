@@ -216,9 +216,89 @@ def _print(message: str) -> None:
     print(f"  {message}", flush=True)
 
 
+def _pole_graph(config, poles):
+    """Wire adjacency over the medium poles, with axial edges marked.
+
+    An edge is *axial* when the two poles are wire-connected AND share a row or
+    a column exactly. That is the author's own classification
+    (`medium_edge_shape`: minor offset 0 -> "axial"), and it is what picks out
+    the spacing-7 runs his network is built from - 7 being the pole supply
+    width, so consecutive supply areas abut edge to edge.
+    """
+    torus = _STATE["torus"]
+    reach = float(config.medium_pole.wire_reach)
+    size = config.medium_pole.size
+    coords = [torus.coordinate(root) for root in poles]
+    adjacency = {i: set() for i in range(len(poles))}
+    axial = {i: set() for i in range(len(poles))}
+    for i, (ri, ci) in enumerate(coords):
+        for j in range(i + 1, len(coords)):
+            rj, cj = coords[j]
+            drow = abs(ri - rj)
+            dcolumn = abs(ci - cj)
+            drow = min(drow, config.rows - drow)
+            dcolumn = min(dcolumn, config.cols - dcolumn)
+            if math.hypot(drow, dcolumn) > reach:
+                continue
+            adjacency[i].add(j)
+            adjacency[j].add(i)
+            if min(drow, dcolumn) == 0:
+                axial[i].add(j)
+                axial[j].add(i)
+    return adjacency, axial
+
+
+def _snake_destroy_set(config, poles, count, rng):
+    """Indices of a CONNECTED run of poles, preferring axial ones.
+
+    Random destruction scatters the hole across the tile, and the repair then
+    has to restore reach and winding in several unrelated places at once - which
+    is why tearing out 2-4 at random repaired 0 of 60. A connected axial run
+    leaves ONE coherent hole shaped like the chain that was there, so the repair
+    rebuilds a chain, and the periodic certificate is far more likely to survive.
+    """
+    if count > len(poles):
+        return None
+    adjacency, axial = _pole_graph(config, poles)
+
+    components, unseen = [], set(range(len(poles)))
+    while unseen:
+        root = unseen.pop()
+        component, stack = {root}, [root]
+        while stack:
+            current = stack.pop()
+            for neighbour in adjacency[current]:
+                if neighbour in unseen:
+                    unseen.discard(neighbour)
+                    component.add(neighbour)
+                    stack.append(neighbour)
+        if len(component) >= count:
+            components.append(component)
+    if not components:
+        return None
+
+    component = rng.choices(
+        components,
+        weights=[1 + sum(len(axial[i]) for i in c) for c in components],
+        k=1)[0]
+    seeds = [i for i in component for _ in range(1 + 2 * len(axial[i]))]
+    selected = {rng.choice(seeds)}
+    while len(selected) < count:
+        frontier = {n for i in selected for n in axial[i]
+                    if n in component and n not in selected}
+        if not frontier:
+            frontier = {n for i in selected for n in adjacency[i]
+                        if n in component and n not in selected}
+        if not frontier:
+            break
+        selected.add(rng.choice(sorted(frontier)))
+    return sorted(selected) if len(selected) == count else None
+
+
 def _attempt(job):
     """One destroy-and-repair, scored. Returns None when repair fails."""
-    subs, poles, duals, seed, destroy_min, destroy_max, attempts = job
+    (subs, poles, duals, seed, destroy_min, destroy_max, attempts,
+     snake_probability) = job
     config = _STATE["config"]
     torus = _STATE["torus"]
     rng = random.Random(seed)
@@ -228,15 +308,24 @@ def _attempt(job):
         count = rng.randint(destroy_min, destroy_max)
         sub_roots = list(subs)
         pole_roots = list(poles)
-        # Tear out a mixed handful, never every substation at once.
-        removable = ([("substation", i) for i in range(len(sub_roots))]
-                     + [("pole", i) for i in range(len(pole_roots))])
-        rng.shuffle(removable)
-        chosen = removable[:count]
-        drop_subs = sorted((i for k, i in chosen if k == "substation"),
-                           reverse=True)
-        drop_poles = sorted((i for k, i in chosen if k == "pole"),
-                            reverse=True)
+        operator = "random"
+        snake = None
+        if rng.random() < snake_probability:
+            snake = _snake_destroy_set(config, pole_roots, count, rng)
+        if snake is not None:
+            operator = "snake"
+            drop_subs = []
+            drop_poles = sorted(snake, reverse=True)
+        else:
+            # Tear out a mixed handful, never every substation at once.
+            removable = ([("substation", i) for i in range(len(sub_roots))]
+                         + [("pole", i) for i in range(len(pole_roots))])
+            rng.shuffle(removable)
+            chosen = removable[:count]
+            drop_subs = sorted((i for k, i in chosen if k == "substation"),
+                               reverse=True)
+            drop_poles = sorted((i for k, i in chosen if k == "pole"),
+                                reverse=True)
         if len(drop_subs) == len(sub_roots):
             continue
         for i in drop_subs:
@@ -268,7 +357,7 @@ def _attempt(job):
             # waste.
             _v, duals_out = penmod.penalty_with_duals(
                 config, new_subs, new_poles, standalone=_STATE["standalone"])
-            return value, new_subs, new_poles, duals_out.tolist()
+            return (value, new_subs, new_poles, duals_out.tolist(), operator)
     return None
 
 
@@ -289,6 +378,20 @@ def main(argv=None) -> int:
     parser.add_argument("--attempts", type=int, default=6,
                         help="retries inside one proposal before giving up")
     parser.add_argument("--destroy-min", type=int, default=1)
+    parser.add_argument("--snake-probability", type=float, default=0.0,
+                        help="share of destroy sets that are a CONNECTED axial "
+                             "run of poles rather than a random handful. "
+                             "DEFAULT 0, because measured it does not pay off "
+                             "with a greedy repair: at destroy 2-3 it cuts "
+                             "'not one network' rejections from 48/80 to 29/80 "
+                             "exactly as intended, but raises unrepairable "
+                             "holes from 29 to 41, because tearing out a whole "
+                             "chain removes a region's placement reach at once. "
+                             "Net validity 0/80 against random's 1/80. The "
+                             "author pairs it with a BEAM-SEARCH repair "
+                             "(beam_width = max(12, snake_attempts)); until "
+                             "that is ported, this is worth experimenting with "
+                             "and not worth defaulting on")
     parser.add_argument("--destroy-max", type=int, default=2,
                         help="bigger tears cannot be repaired greedily: with "
                              "connectivity enforced, destroy 2-4 repaired 0 of "
@@ -324,6 +427,8 @@ def main(argv=None) -> int:
           f"({', '.join(f'{r['penalty']:.2f}' for r in ranked)})")
     print(f"destroy     {args.destroy_min}-{args.destroy_max} distributors, "
           f"{args.attempts} repair attempts per proposal")
+    print(f"snake       {args.snake_probability:.0%} of destroy sets are a "
+          f"connected axial pole run")
     print(f"scheduling  asynchronous, rolling window of {args.workers * 2} "
           f"proposals on {args.workers} worker(s)")
     print(f"budget      {args.iterations} proposals per start, patience "
@@ -410,13 +515,15 @@ def main(argv=None) -> int:
             window = args.workers * 2
             inflight = set()
             step = stale = 0
+            by_operator: dict[str, int] = {}
+            wins: dict[str, int] = {}
 
             def submit():
                 return pool.submit(_attempt,
                                    (subs, poles, duals,
                                     rng.randrange(1 << 30),
                                     args.destroy_min, args.destroy_max,
-                                    args.attempts))
+                                    args.attempts, args.snake_probability))
 
             for _ in range(window):
                 inflight.add(submit())
@@ -433,13 +540,17 @@ def main(argv=None) -> int:
                         outcome = None
                     if outcome is not None:
                         repaired += 1
-                        value, cand_subs, cand_poles, cand_duals = outcome
+                        (value, cand_subs, cand_poles, cand_duals,
+                         operator) = outcome
+                        by_operator[operator] = by_operator.get(operator, 0) + 1
                         if value < best - 1e-9:
                             best, subs, poles = value, cand_subs, cand_poles
                             duals = cand_duals
                             trail.append(best)
                             stale = 0
+                            wins[operator] = wins.get(operator, 0) + 1
                             print(f"  step {step:>5}  penalty {best:9.4f}  "
+                                  f"via {operator}  "
                                   f"({repaired}/{attempted} repaired)  "
                                   f"{time.perf_counter() - began:.0f}s",
                                   flush=True)
@@ -461,6 +572,11 @@ def main(argv=None) -> int:
 
             for future in inflight:
                 future.cancel()
+            if by_operator:
+                mix = ", ".join(f"{k} {v}" for k, v in sorted(by_operator.items()))
+                won = ", ".join(f"{k} {v}" for k, v in sorted(wins.items())) or "none"
+                print(f"  repairs by operator: {mix}; improvements: {won}",
+                      flush=True)
             if best > 1e-9:
                 print(f"  stalled at {best:.4f} after {step} proposals",
                       flush=True)
