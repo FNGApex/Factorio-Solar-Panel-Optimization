@@ -1,7 +1,9 @@
 # Session handoff — 2026-08-26, 01:00
 
-**Read this first if you are picking the work up.** It ends mid-investigation
-with one server job still running and one clear next experiment.
+**Read this first if you are picking the work up.** It ended mid-investigation
+with one server job running and one clear next experiment. The server job has
+since been killed and its question retired (see the section below); the next
+experiment still stands.
 
 The short version: the project can invent networks from scratch, and tonight
 found out that the tiles it invents are **tiled-only** — correct in a field,
@@ -10,25 +12,32 @@ tiles are one grid either way. Closing that gap is tomorrow's job.
 
 ---
 
-## Still running — do not kill
+## ~~Still running — do not kill~~ — KILLED 2026-08-26 11:59
 
-**The legendary 25 095 kW hunt, on the compute server**, under tmux session
-`overnight`:
+**Superseded.** The legendary 25 095 kW hunt was stopped by the user's
+decision, and the 25 095 kW question is now closed as a curiosity rather than
+open work. See `docs/15-status.md` §15.3 item 7 for the full record.
 
-```bash
-ssh bear@192.168.1.122
-tmux attach -t overnight        # or: tail -n 5 ~/factorio-solar/logs/hunt_overnight.log
+What it had reached when killed, after 46 487 s (12 h 55 m) on 10 workers:
+
+```text
+  [200/11557] 0 pack, 26 refuted, 174 undecided, 12016s
+  [400/11557] 0 pack, 52 refuted, 348 undecided, 23647s
+  [600/11557] 0 pack, 70 refuted, 530 undecided, 35168s
+  [800/11557] 0 pack, 93 refuted, 707 undecided, 46487s
 ```
 
-At 01:00 it had judged 200 of 11 557 networks in 12 016 s — 26 refuted, 174
-undecided, **0 packed**. The queue is hardest-first (the 814 networks an earlier
-run left undecided), so the rate should rise sharply once it reaches the fresh
-candidates, most of which the propagation filter refutes in milliseconds.
+The prediction below — that the rate would rise sharply once the hardest-first
+queue crossed into fresh candidates — was never tested. The rate stayed flat at
+~58 s/network across all four checkpoints, which put the remaining 10 757
+networks at roughly seven days of the compute server.
 
-The question it is answering: can a 9-pole legendary network host 239 panels +
-81 accumulators, worth **25 095 kW**, 95 kW above the shipped tile? Its
-standalone form is already proven INFEASIBLE in 0.79 s; this run is the tiled
-form. Nothing depends on the answer — it is upside, not a blocker.
+Why stopping was right, and it is not that the search failed: the **standalone**
+form of 25 095 kW is already proven INFEASIBLE in 0.79 s, and standalone is the
+form that ships. This run was the **tiled** form, so even a win would have
+produced another tiled-only tile — the very defect this session opened — for
+0.38% more power. Log preserved at
+`~/factorio-solar/logs/hunt_overnight_killed.log`.
 
 **Nothing is running locally.** The GPU pool run was killed deliberately; see
 below.
@@ -120,17 +129,22 @@ Two dead ends worth not repeating:
        --seconds 120 --workers 28 --out results/sa_labels.jsonl
    ```
 
-3. **Verify any winner properly — both checks, not one.** The scratchpad holds
-   `standalone_real.py` (powered-entity count at literal coordinates) and
-   `net_connect.py` (grid count at literal coordinates). A tile passes only if
-   it reports 0 unpowered **and** 1 grid. Promote both into `tests/` once a
-   tile passes; tonight's mistake was verifying one and claiming the other.
+3. **Verify any winner properly — both checks, not one.** Both checkers now
+   live in the repository, promoted out of the scratchpad in 549f4f9:
+   `tools/verify/standalone_power.py` (powered-entity count at literal
+   coordinates) and `tools/verify/network_grids.py` (grid count at literal
+   coordinates). A tile passes only if it reports 0 unpowered **and** 1 grid.
+   Promote both into `tests/` once a tile passes; tonight's mistake was
+   verifying one and claiming the other.
 
-4. **Then, and only then, the upstream issue.** The draft is at
-   `scratchpad/issue_draft.md`, hand-edited by the user, reviewed, and correct
-   apart from one thing: section 2 implies parity with the author's tiles, which
-   is false while ours are tiled-only. Either land a standalone tile first or
-   add the caveat. The user posts it, not the agent.
+4. **Then, and only then, the upstream issue.** The draft was at
+   `scratchpad/issue_draft.md`, hand-edited by the user and reviewed — **it is
+   gone.** It was never committed and the scratchpad did not survive the
+   machine's reboot on 2026-08-26. It has to be written again. What it said,
+   for whoever rewrites it: it was correct apart from one thing, that section 2
+   implied parity with the author's tiles, which is false while ours are
+   tiled-only. Either land a standalone tile first or add the caveat. The user
+   posts it, not the agent.
 
 ---
 

@@ -81,6 +81,46 @@ def _reaches(torus: Torus, distributor: int, window: tuple[int, int],
             and pcol + hi >= col0 and pcol + lo <= col1)
 
 
+def _lit_in_some_drawing(torus: Torus, root: int, size: int,
+                         distributors: list[tuple[int, tuple[int, int]]]
+                         ) -> bool:
+    """Is SOME physical drawing of this placement powered?
+
+    A torus root has two drawings per axis, not one. A footprint whose torus
+    anchor is row 49 can be drawn at rows 49..51, below the box, or at rows
+    -1..1, above it; they are the same entity on the torus and the blueprint
+    may use either. Choosing the other drawing is what made the 25 000 kW tile
+    standalone (docs/15-status.md 15.9.1) and is what `tools/wrap_fix.py` does.
+
+    `_reaches` deliberately answers the narrower question - does a distributor
+    power THIS drawing - and `tests/test_standalone_power.py` pins that. The
+    placement filter needs the wider one, because refusing a root whose other
+    drawing is lit throws away legal tiles. It threw away the author's own:
+    asked for his 8316 kW network under `standalone_power = true`, the model
+    proved 8148 kW optimal while his real tile at that network is 8316 kW and
+    passes both standalone checks. 18 of its buildings sit at a negative
+    anchor - the drawing the one-sided test never offered.
+
+    Only the near-seam roots gain anything: a supply window is at most 18 wide,
+    so a drawing shifted a full 50 rows away is out of every distributor's
+    reach and the extra candidates cost nothing. Per-entity choice is safe from
+    collisions - the packing is an exact cover of the torus, and two entities
+    can only overlap in the plane if they share a torus tile, which an exact
+    cover forbids.
+    """
+    row, column = torus.coordinate(root)
+    for drow in (0, -torus.rows):
+        for dcolumn in (0, -torus.cols):
+            row0, col0 = row + drow, column + dcolumn
+            row1, col1 = row0 + size - 1, col0 + size - 1
+            for distributor, (lo, hi) in distributors:
+                prow, pcol = torus.coordinate(distributor)
+                if (prow + hi >= row0 and prow + lo <= row1
+                        and pcol + hi >= col0 and pcol + lo <= col1):
+                    return True
+    return False
+
+
 def powering_roots(torus: Torus, window: tuple[int, int], root: int,
                    size: int) -> list[int]:
     """Distributor roots inside the tile that physically power this placement."""
@@ -116,8 +156,7 @@ def _placements(torus: Torus, size: int, blocked: np.ndarray,
         if blocked[tiles].any():
             continue
         if standalone:
-            lit = any(_reaches(torus, d, window, root, size)
-                      for d, window in distributors)
+            lit = _lit_in_some_drawing(torus, root, size, distributors)
         else:
             lit = bool(powered[tiles].any())
         if not lit:

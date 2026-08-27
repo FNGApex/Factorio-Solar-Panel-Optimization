@@ -29,6 +29,8 @@ venv/
 # --- Local output ---
 # Solver output (JSON, logs, blueprints, plots) is local and can become large.
 results/
+# Run logs from tools/run_pipeline.py and the tmux wrappers around it.
+logs/
 # Upstream's output directory for solar_vs_substation.py.
 solved/
 

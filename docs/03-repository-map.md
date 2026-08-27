@@ -52,6 +52,11 @@ preserved under `legacy/`.
 │   ├── soft_coverage.py                 maximise buildings powered instead of demanding all of them
 │   ├── stage_a.py                       run Stage A alone and audit the network it produces
 │   ├── stage_loop.py                    the full cycle: chart cell -> Stage A networks -> Stage B oracle
+│   ├── destroy_repair.py                dual-guided large-neighbourhood search
+│   ├── generate_loop.sh                 keep the GPU making fresh pools
+│   ├── penalty_descent.py               single-move descent (evidence that it fails)
+│   ├── rank_penalty.py                  score and order a pool by the penalty LP
+│   ├── run_pipeline.py                  the whole hunt from one TOML, no env vars
 │   ├── standalone_check.py              check and draw whether a tile powers itself alone
 │   ├── substation_tradeoff.py           substation-count trade-off chart
 │   ├── tradeoff_chart.py                panels-vs-network trade-off heatmap
@@ -172,6 +177,8 @@ config and is threaded through explicitly.
 | `src/factorio_solar/network.py` | Supply/connection areas, reachability, and the periodic-linking conditions. |
 | `src/factorio_solar/chart.py` | The design chart derivation (panels, substations -> accumulators, spare tiles, poles) and the two counting bounds `reach_floor` / `axis_span_floor`, documented in [18-stage-a-conditions.md](18-stage-a-conditions.md) §18.0. |
 | `src/factorio_solar/backends/cpsat.py` | Builds and solves the packing model with OR-Tools CP-SAT across all cores; also exposes `presolve_refutes`, the cover-propagation filter of [19-packability-hypotheses.md](19-packability-hypotheses.md). |
+| `src/factorio_solar/penalty.py` | The fractional unsupported-cover LP: 0 exactly when a network packs, positive when it is close, infinite when no fractional cover exists at all. Reproduces the original author's `ExactCoverPenaltyLPHighs` to four decimals while reading every constant from the config. Solved with `highs-ipm`; this LP is degenerate and simplex is 11x slower. |
+| `src/factorio_solar/standalone.py` | Power and electric-network connectivity at a blueprint's literal coordinates, config-driven. Replaces three scripts that carried private copies of the game constants behind disagreeing environment variables. |
 | `src/factorio_solar/blueprint.py` | Encodes a solution as a Factorio 2.0 blueprint string, quality tags included. |
 | `src/factorio_solar/plot.py` | Renders a solution, optionally with periodic neighbours and supply areas. |
 | `src/factorio_solar/sweep.py` | Runs every planet x quality preset in turn and collects the results. |
@@ -181,7 +188,13 @@ config and is threaded through explicitly.
 | `tools/gpu_stage_a.py`, `tools/backward_search.py` | GPU/local-search network generation, forwards and backwards, behind the measurements in doc 18 and doc 19. |
 | `tools/oracle_dataset.py`, `tools/gpu_packability.py` | Build a labelled pack/no-pack dataset with the exact Stage B oracle, and the learned capacity surrogate trained on it. |
 | `tools/soft_coverage.py` | Coverage-as-objective search; produced the 25 000 kW witness, see [15-status.md](15-status.md) §15.6. |
+| `tools/rank_penalty.py` | Score a whole pool with the penalty LP and write it back best-first. On the 2026-08-26 pool it dropped 1556 of 4315 networks (36%) as LP-infeasible in 1450 s at 30 workers. |
+| `tools/destroy_repair.py` | Large-neighbourhood search over networks, steered by the penalty LP's duals — the port of the original author's `_destroy_repair_candidate`. Asynchronous rolling-window scheduler; `--refill-dir` consumes fresh GPU pools as extra starts. |
+| `tools/penalty_descent.py` | Single-distributor descent. **Kept as evidence, not as a tool**: it measures that the feasible neighbourhood is 1-10% and contains no improvement, which is why destroy-and-repair exists. |
+| `tools/generate_loop.sh` | Runs the GPU annealer in rounds, writing pools for `--refill-dir`. Pairs with the CPU search so the card and the cores are busy at once. |
+| `tools/run_pipeline.py` | **The supported way to run the hunt.** search -> screen -> solve -> verify from one TOML; every game constant comes from the configuration and nothing is read from the environment. Defaults to an UNSEEDED search, which is the open problem; `--seeds` reproduces the solved seeded case. |
 | `tools/standalone_check.py` | Checks and draws whether a decoded solution powers itself with no neighbour tile present. |
+| `tools/wrap_fix.py`, `tools/verify/` | Superseded by `src/factorio_solar/standalone.py`. They carry private copies of the supply areas and wire reaches behind `SUB_SUPPLY`/`POLE_SUPPLY`/`SUB_WIRE`/`POLE_WIRE`, and the defaults disagree between scripts - `wrap_fix` defaults to legendary, the verifiers to normal. Prefer the module; see [15-status.md](15-status.md) §15.6 lesson 8. |
 | `tools/legacy_target_bench.py`, `tools/video_bench.py`, `tools/verify_legacy_tile.py` | Benchmark and verify the rewrite against the original 8316 kW result and the video's own optimality argument. |
 | `tools/overnight_arms.sh` | Shell wrapper splitting a long standalone search across several worker arms. |
 | `config/game_data.toml` | Every game constant with its source; the single place numbers live. |

@@ -90,7 +90,9 @@ budget turns a nearly-rigid packing into a tractable one.
   the weaker placement-reach rule: every tile must lie in *some* distributor's
   window, not be powered by one. That rule does not force a 9-tile network to
   be 9 pure poles, so this bullet's last step does not hold as stated; see
-  §15.3 item 1 and the 25 095 kW question in §15.3 item 7.
+  §15.3 item 1 and the 25 095 kW question in §15.3 item 7, which is closed as
+  a curiosity: 25 095 kW is refuted standalone, unresolved tiled, and not
+  worth the compute either way.
 * **The ceiling is attained by a buildable tile.** A 239-panel, 80-accumulator,
   10-pole layout reaches 25 000 kW. Two of its buildings were dark when the tile
   stood alone; moving them to their other wrapped positions fixed that at no
@@ -145,16 +147,208 @@ budget turns a nearly-rigid packing into a tractable one.
    sidesteps this where the distributor count is small enough to search.
 6. **Compute host.** Work can be offloaded to a separate machine over SSH. The
    32-core workstation remains the preferred host; nothing is blocked on this.
-7. **Open, with a run in flight: whether a 9-pole legendary network can host
-   239 panels + 81 accumulators for 25 095 kW** — 95 kW above the verified
-   25 000. It is NOT refuted by either counting bound of doc 18 §18.0. Its
-   standalone form (no neighbour) was proven **INFEASIBLE** in 0.79 s by the
-   joint model; the tiled form is unresolved — a joint search with wrap
-   allowed returned UNKNOWN after 5400 s. The "25 000 kW is the hard ceiling"
-   bullet in §15.2 rests on a full-coverage argument, and this project has
-   since established that the packing needs only the weaker placement-reach
-   rule, so that bullet's last step does not hold as stated: 25 095 kW is not
-   known to be unreachable.
+7. **25 095 kW is no longer a question this project needs answered — closed
+   as a curiosity on 2026-08-26.** The question was whether a 9-pole legendary
+   network can host 239 panels + 81 accumulators, 95 kW (0.38%) above the
+   verified 25 000. Neither counting bound of doc 18 §18.0 refutes it, so it
+   was worth asking. It is retired unanswered because of what the two forms
+   turned out to be worth, not because the search failed:
+
+   * **Standalone — refuted.** The joint model proved the standalone form
+     **INFEASIBLE in 0.79 s**. Standalone is the form that ships: a tile that
+     needs a neighbour to light its own buildings is not a blueprint someone
+     can paste. That refutation is what closes the question in practice.
+   * **Tiled — unresolved, and worth little if it resolved.** A joint search
+     with wrap allowed returned UNKNOWN after 5400 s. A per-network hunt over
+     the 11 557 candidate 9-pole networks then ran on the compute server for
+     **46 487 s (12 h 55 m, 10 workers)** and judged **800** of them,
+     hardest-first: **0 packed, 93 refuted, 707 undecided** (undecided means
+     the 60 s per-network budget expired, not that anything was proven). It
+     was killed at that point rather than run to completion. Even a win here
+     would only have produced another *tiled-only* tile — the open defect
+     recorded in the blockquote at the end of §15.1 — for 0.38% more power.
+
+   Reviving it needs no new theory, only patience: resume the hardest-first
+   queue past network 800, or raise the per-network budget above 60 s so the
+   707 undecided become verdicts. Extrapolating the observed 58 s/network flat
+   rate, the remaining 10 757 are roughly **7 days** of the compute server.
+   Anyone who wants the answer for its own sake is welcome to it; this project
+   will not spend the time. Log preserved at
+   `~/factorio-solar/logs/hunt_overnight_killed.log` on the compute server.
+
+   The one live consequence: the "25 000 kW is the hard ceiling" bullet in
+   §15.2 rests on a full-coverage argument, and the packing needs only the
+   weaker placement-reach rule, so that bullet's last step still does not hold
+   *as stated*. Read it as proven for the standalone form (25 095 kW is
+   refuted there) and unproven for the tiled form.
+
+8. **THE open problem is the UNSEEDED run. Seeded search was solved on
+   2026-08-24 and does not need re-proving.** Given a known-good network to
+   start every annealing chain from, the pipeline reliably returns packable
+   neighbours within minutes, and those neighbours pack, solve and verify as
+   standalone tiles end to end. That result stands; it is reproducible with
+   `tools/run_pipeline.py --seeds`; it is not news, and a run that
+   re-establishes it has not advanced anything.
+
+   The question that has been open since is narrower and harder: **can the
+   search invent a packable network from a random start, with no seed?** So far
+   it cannot. The evidence, all from the 5-substation + 10-pole cell at
+   8316 kW:
+
+   | run | networks found | pack |
+   | --- | ---: | ---: |
+   | unseeded, 4 x 15 000 steps (2026-08-26) | 4 315 distinct, zero overlap between seeds | **0** |
+   | seeded from the author's network, 6 000 steps | 4 906 distinct | 3 (one is the seed) |
+
+   Every one of the 4 315 unseeded networks was refuted by cover propagation in
+   9.4 s total. The filter is not at fault: the author's own network run
+   through the identical path comes back PACKS in 4.6 s. Nor is the standalone
+   criterion at fault: the author's network scores **0.0** against it, so it
+   lies inside the region the search is allowed to return. It was simply never
+   found. That makes this a **coverage problem in the annealer**, not a
+   modelling problem — the search is sampling a standalone-valid but
+   packing-hostile part of the space, and 4 315 samples did not touch the part
+   that packs.
+
+   The two networks the seeded run did find differ from the author's by a
+   single pole, `(6,30)` moved to `(4,30)` or `(8,30)`. They are genuine,
+   independently solved, verified standalone tiles at 8316 kW — and they are
+   neighbours of his network, not inventions. **The project can produce a
+   standalone tile and cannot yet invent one.**
+
+   Worth being explicit, because it changes what counts as a good day: a failed
+   unseeded run is progress and is worth recording. Another successful seeded
+   run is not.
+
+   ### Measured 2026-08-26: the gradient exists, and descent still does not work
+
+   Three things were established by measurement rather than argument.
+
+   **The author never hand-designed his network — he ran a solver, and it is in
+   `legacy/`.** Upstream README, verbatim: *"This is the staged solver I used to
+   find the 8316 permanent-roboport setup in the video"*, and it *"uses seeds I
+   generated with the other two solvers"*. His 24 shipped seeds
+   (`legacy/staged_seeds/*.sol`) are **not** the answer: his own penalty scores
+   them 7.30 to 49.01, never zero, and our `presolve_refutes` refutes all 24 in
+   0.9 s. Two independent measures agree they are unpackable near-misses.
+
+   **The penalty is now ours, exactly, and generically.**
+   `src/factorio_solar/penalty.py` reproduces his
+   `ExactCoverPenaltyLPHighs` to four decimals — his packable network 0.0000
+   against his 0.00, his `seed_00` 16.0861 against his recorded 16.086 — while
+   reading grid, sizes, supply windows, quality and targets from the config.
+   His hard-codes `TARGET_SOLAR = 198`, `TARGET_ACCUMULATORS = 168` and
+   `GRID = 50` and has no model of quality or planet, so **his chain can never
+   serve another planet**; the mechanism had to be ported regardless, and now is.
+
+   **Ranking all 4315 unseeded networks** (`tools/rank_penalty.py`, 1450 s at 30
+   workers):
+
+   | | value |
+   | --- | ---: |
+   | LP-infeasible (no fractional cover exists at all) | **1556 of 4315 — 36%** |
+   | best finite penalty | 10.939 |
+   | median | 37.326 |
+   | worst | 104.057 |
+   | ours beating the author's *median* seed (10.68) | **0** |
+
+   So a third of what the annealer emits is structurally hopeless and should
+   never have been scored, and the best of 4315 only matches his *median* entry
+   point. The penalty is a cheap, ordered filter that subsumes the binary one —
+   use it at generation time.
+
+   **Penalty descent by single-distributor moves does not work, and the reason
+   is measurable.** Sampling neighbourhoods of the best network:
+
+   | move span | valid neighbours | any improvement |
+   | ---: | ---: | --- |
+   | 1 | 20 / 200 | none |
+   | 2 | 5 / 200 | none |
+   | 3 | 7 / 200 (and 3 / 120 in a second sample) | none |
+   | 6 | 1 / 200 | none |
+
+   Rejections at span 3: 68% out of placement reach, 27% not one network on the
+   torus, 3% colour pattern. **The author's own packable network has 8 of 200
+   valid single-move neighbours.** The feasible set is not a landscape to
+   descend; it is a needle-thin combinatorial set in which almost every single
+   move lands outside.
+
+   **What he used instead, from `legacy/staged_core/network_highs.py::generate`:**
+   `_destroy_repair_candidate` (large-neighbourhood search: tear out
+   `destroy_count` distributors and reconstruct, with `construction_attempts`
+   retries and a minimum distance from the parent), `_shallow_snake_candidate`
+   and `_exact_skew_walk_candidate` (coordinated moves along a chain — which is
+   what the spacing-7 pole chains in his network are), `translation_candidates`
+   (whole-network translation, free by torus symmetry), all scored by
+   `guidance_dual` — the **LP dual**, which prices exactly which distributor
+   positions would relieve the most unsupported-cover pressure.
+
+   That is how one moves through a set this rigid: never by perturbing a valid
+   point and hoping, but by destroying and repairing back into feasibility, with
+   the dual saying where. Porting that operator set is the next step, and it is
+   generic — nothing in it depends on Nauvis.
+
+   ### Measured 2026-08-26, later: destroy-and-repair moves where descent cannot
+
+   `tools/destroy_repair.py` is that port. Getting it to emit a *feasible*
+   network at all took three corrections, each found by measuring the failure
+   rather than guessing:
+
+   | repair version | valid repairs |
+   | --- | ---: |
+   | greedy on reach-gain, dual as a bonus | **0 / 40** |
+   | + the last slot must close the reach hole | 0 / 60 (reach fixed; 21/60 now died on connectivity) |
+   | + wire connectivity as a HARD filter | **37 / 60** |
+
+   Two lessons. Connectivity scored as a *preference* is useless — disconnected
+   candidates still win on reach gain, so it has to be a constraint. And with
+   connectivity enforced, tearing out 2-4 distributors repairs **0 of 60** while
+   1-2 repairs 37: big tears are not greedily repairable, so the default is 1-2.
+
+   With that, the search descends for the first time from a cold start:
+
+   | | penalty |
+   | --- | ---: |
+   | author's packable network | 0.000 |
+   | author's best shipped seed | 5.27 |
+   | **best reached from an unseeded start** | **6.730** |
+   | author's median seed | 10.68 |
+   | best of all 4315 unseeded networks, unimproved | 10.939 |
+
+   Stall points across the first five starts were 6.73, 7.92, 8.96, 9.29 and
+   10.62 — every start improves a few times and then stops. **No start has
+   reached zero.**
+
+   One observation that should change how starts are chosen: the run that
+   reached 6.73 began at **11.97**, the *worst* of its five. Starting penalty
+   does not predict final penalty, so ranking starts by penalty is the wrong
+   selection rule and diversity matters more — which is what the author's
+   distance-separated basin archive was for.
+
+   ### Throughput, because the first attempt wasted three quarters of the machine
+
+   The search is 99% linear programming (`repair()` 45 ms, `exact_conditions`
+   0.4 ms, LP 5560 ms), so everything is an LP-throughput question.
+
+   * **Use interior point, not simplex.** This LP is an exact cover and so
+     massively degenerate. Measured on three real networks: `highs` 3.92 s,
+     `highs-ds` 3.92 s, **`highs-ipm` 0.36 s**, identical objective values to
+     four decimals. An 11x speedup of the whole search for a one-word change.
+   * **Do not re-solve for the duals.** The accepted candidate's own LP already
+     produced them; the main loop used to solve again while all 32 workers idled.
+   * **Do not run the proposals in lockstep.** `pool.map` over a fixed batch
+     makes every core wait on the slowest repair, and repair cost varies wildly
+     because it retries until feasible. A rolling window of futures, refilled as
+     each lands, keeps every worker busy. This was visible directly: all 32
+     cores sawtoothing 100%-to-0 in step, load average 12.9 of 32.
+   * **Saturate both halves.** The annealer is GPU work and the LP is CPU work
+     and they share nothing, so `tools/generate_loop.sh` produces fresh pools on
+     the card while the CPU searches, and `--refill-dir` queues the best of each
+     new pool as extra starts. That also cures stalling: a start that dies is
+     replaced rather than ending the run.
+
+   Together: load average 12.9 -> **32.15 of 32**, GPU 0% -> **90-94%**, and
+   time-to-first-improvement 950 s -> 37 s.
 
 ## 15.4 The network is now searched jointly with the packing
 
@@ -252,6 +446,39 @@ Recorded so they are not retried blindly.
    `config/game_data.toml` with `verified`/`source`/`quote`, and the loader
    refuses unverified values. A test asserts every shipped run depends on zero
    of them.
+
+   That held for `src/` and **not** for `tools/`. An audit on 2026-08-26 found
+   three standalone-checking scripts each carrying a private copy of the game
+   numbers behind an environment variable, with defaults that disagreed:
+
+   | script | variable | default | correct for |
+   | --- | --- | ---: | --- |
+   | `tools/wrap_fix.py` | `SUB_SUPPLY` / `POLE_SUPPLY` | 28 / 17 | legendary |
+   | `tools/verify/standalone_power.py` | `SUB_SUPPLY` / `POLE_SUPPLY` | 18 / 7 | normal |
+   | `tools/verify/network_grids.py` | `SUB_WIRE` / `POLE_WIRE` | 18 / 9 | normal |
+
+   The authoritative values, from the configuration: normal substation supply
+   18 / wire 18, medium pole supply 7 / wire 9; legendary substation 28 / 28,
+   medium pole 17 / **19** (supply and wire differ at legendary, so one
+   variable cannot serve both).
+
+   Run on a normal tile with nothing exported, `wrap_fix` used the legendary
+   supply areas, judged every building already lit, printed `moved 0 entities`
+   and exited 0 — on a tile that was 17 buildings short of standalone. **A
+   supply area that is too large fails silently and in the passing
+   direction**, which is the worst way for a checker to be wrong; it cost a
+   debugging detour that day. `tools/wrap_fix.py` additionally hard-coded
+   `GRID = 50`, which is wrong for `nauvis_100x100_legendary_replaceable_96600kw`.
+
+   `src/factorio_solar/standalone.py` now holds this logic, config-driven, and
+   `tools/run_pipeline.py` is the supported way to run the sequence. Neither
+   reads the environment.
+
+   One related default worth knowing: `constraints.standalone_power` is
+   **false** unless a run sets it, so a config that does not ask for it gets
+   the lenient torus rule and a tile that may be tiled-only. Every legendary
+   run sets it; **no normal-quality run did**, which is exactly why the
+   invented normal tiles came out as three and four separate grids.
 
 ## 15.7 Reproducing the 25 000 kW tile
 
