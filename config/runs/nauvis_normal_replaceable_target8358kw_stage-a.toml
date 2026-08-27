@@ -5,7 +5,7 @@
 # property of that cell or of the problem. The two tiles differ in every axis
 # the chart has - 199 panels against 198, 7 substations against 5, 5 medium
 # poles against 10 - so if the packable set around this one is also a handful
-# of networks, the answer is the problem. See docs/18-stage-a-conditions.md.
+# of networks, the answer is the problem. See docs/10-stage-a-conditions.md.
 #
 # The question this run answers: can Stage A produce, on its own, a network
 # that the legacy 8316 kW tile could be packed around? That tile spends 30

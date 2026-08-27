@@ -103,7 +103,7 @@ The two columns differ only in how the roboport is accounted. It is needed
 while the farm builds itself; afterwards it can be removed and its 16 tiles
 refilled with exactly four accumulators, so the right-hand column credits it as
 4 accumulators of storage. See
-[`docs/12`](docs/12-legendary-geometry.md#128-crediting-a-temporary-roboport).
+[`docs/12`](docs/05-legendary-geometry.md#128-crediting-a-temporary-roboport).
 
 ## The 25,000 kW question
 
@@ -140,13 +140,13 @@ building actually occupies, and `tools/standalone_check.py` reports and draws
 any building that fails. A 25,095 kW cell (9 poles, 239 panels + 81
 accumulators) is not refuted by the counting bounds below and has a search in
 flight — standalone already proven INFEASIBLE, tiled still UNKNOWN — see
-`docs/15-status.md` §15.3.
+`docs/08-status.md` §8.3.
 
 ## Normal quality is closed, and two ceilings are now proven
 
 The original project's own problem — normal quality, a 50x50 tile — is now
 fully closed. Two counting bounds, `chart.reach_floor` and
-`chart.axis_span_floor` (`docs/18-stage-a-conditions.md` §18.0), refute every
+`chart.axis_span_floor` (`docs/10-stage-a-conditions.md` §10.0), refute every
 chart cell above 8358 kW at every substation count, and Stage B was already
 proven optimal given the 8358 network. So **8358.0 kW is PROVEN the ceiling
 for a 50x50 normal-quality tile with a replaced roboport** — no network and
@@ -154,7 +154,7 @@ no packing can beat it.
 
 Getting there required finding the condition a Stage A network needs and
 neither doc had stated: **cover propagation**
-(`docs/19-packability-hypotheses.md`). A network can satisfy every rule this
+(`docs/11-packability-hypotheses.md`). A network can satisfy every rule this
 project could state — reach, roboport power, no overlap, connectivity, the
 colour cut — and still fail to pack, because a tile with one legal covering
 forces it, the forced placement removes options from its neighbours, and a
@@ -177,7 +177,7 @@ distributor positions with the tiles the original author published:
 The permanent-roboport tile is the practically important one: a design that
 is only optimal after the roboport is swapped out for accumulators asks the
 player to do surgery on every copy of the tile, and this one needs none. See
-`docs/18-stage-a-conditions.md` and `docs/19-packability-hypotheses.md` for
+`docs/10-stage-a-conditions.md` and `docs/11-packability-hypotheses.md` for
 the full derivation and measurements.
 
 > **These two are TILED designs, not standalone tiles.** Measured at their
@@ -314,16 +314,16 @@ Each subcommand's `--help` lists the rest.
 
 [`docs/`](docs/README.md) is a full reference, written from the source.
 [`docs/01-problem.md`](docs/01-problem.md) covers the problem and the game
-physics, [`docs/13-architecture.md`](docs/13-architecture.md) how this fork is
-put together. [`docs/11-legendary-data.md`](docs/11-legendary-data.md) is the
+physics, [`docs/06-architecture.md`](docs/06-architecture.md) how this fork is
+put together. [`docs/04-legendary-data.md`](docs/04-legendary-data.md) is the
 research dossier behind every number in `game_data.toml`, and
-[`docs/12-legendary-geometry.md`](docs/12-legendary-geometry.md) explains why
+[`docs/05-legendary-geometry.md`](docs/05-legendary-geometry.md) explains why
 the legendary tile looks the way it does.
-[`docs/15-status.md`](docs/15-status.md) records what is proven, what is open,
-and what was tried and failed. [`docs/18-stage-a-conditions.md`](docs/18-stage-a-conditions.md)
-and [`docs/19-packability-hypotheses.md`](docs/19-packability-hypotheses.md)
+[`docs/08-status.md`](docs/08-status.md) records what is proven, what is open,
+and what was tried and failed. [`docs/10-stage-a-conditions.md`](docs/10-stage-a-conditions.md)
+and [`docs/11-packability-hypotheses.md`](docs/11-packability-hypotheses.md)
 cover what a Stage A network must satisfy to pack, including the ceiling proof
-and the cover-propagation condition above. Docs 02, 04–09 and 16 documented
+and the cover-propagation condition above. Docs 2, 04–09 and 16 documented
 the legacy pipeline; they have been archived to `archive/docs/` now that the
 maintained package covers the same ground, and are no longer part of what an
 assistant reads in this repository.

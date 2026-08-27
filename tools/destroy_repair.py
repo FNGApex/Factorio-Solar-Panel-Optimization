@@ -3,7 +3,7 @@
 WHY NOT DESCENT
 ---------------
 `tools/penalty_descent.py` moves one distributor at a time and does not work,
-for a reason that was measured rather than guessed (docs/15-status.md 15.3
+for a reason that was measured rather than guessed (docs/08-status.md §8.3
 item 8). Sampling single-move neighbourhoods of the best unseeded network:
 
     span 1   20 / 200 valid, none better

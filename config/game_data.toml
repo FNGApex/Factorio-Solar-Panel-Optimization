@@ -6,7 +6,7 @@
 # opts in. Bare scalars — entity footprints, quality levels — are human
 # verified and checked against the game.
 #
-# Research dossier and full quotes: docs/11-legendary-data.md
+# Research dossier and full quotes: docs/04-legendary-data.md
 # ---------------------------------------------------------------------------
 
 schema_version = 3

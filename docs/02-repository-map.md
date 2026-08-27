@@ -1,4 +1,4 @@
-# 3. Repository map
+# 2. Repository map
 
 The repository is a fork. The maintained code is the config-driven package in
 `src/factorio_solar/`; the original HiGHS/scipy pipeline it grew out of is
@@ -29,7 +29,7 @@ preserved under `legacy/`.
 │
 ├── tests/                               pytest suite
 │   ├── test_chart.py                    design chart against the video's own worked examples
-│   ├── test_colour_cut.py               the colour-cut theorem (docs/18 §18.2)
+│   ├── test_colour_cut.py               the colour-cut theorem (docs/18 §10.2)
 │   ├── test_config.py                   config loading and verification rules
 │   ├── test_cover_propagation.py        cover propagation as a fixpoint refutation filter
 │   ├── test_joint.py                    joint network+packing model
@@ -78,7 +78,7 @@ preserved under `legacy/`.
 └── README.md                            fork overview and quickstart
 ```
 
-## 3.1 The `legacy/` tree
+## 2.1 The `legacy/` tree
 
 Everything here must be run with `cd legacy` first: its imports are flat and
 relative to that directory (`import objectives`, `from support import …`).
@@ -122,7 +122,7 @@ legacy/
 it: its default path pointed into a gitignored directory, so it could not run
 as shipped (recorded in the archived `09-known-issues.md` §9.3).
 
-## 3.2 Legacy module dependency graph
+## 2.2 Legacy module dependency graph
 
 ```
 parameters ──────────────┐
@@ -151,7 +151,7 @@ reusable Stage-B LP.
 The maintained package imports nothing from `legacy/`; the two trees are
 fully independent.
 
-## 3.3 `parameters.GRID_SIZE` is captured at import time (legacy only)
+## 2.3 `parameters.GRID_SIZE` is captured at import time (legacy only)
 
 `legacy/support/utilities.py` binds `parameters.GRID_SIZE` as a default
 argument value in several helpers (`block_indices`, `circle_indices`,
@@ -165,7 +165,7 @@ constructor passes `grid` explicitly. A helper call that omits the explicit
 The maintained package has no such global: the grid comes from the run's TOML
 config and is threaded through explicitly.
 
-## 3.4 What each file is for, in one line
+## 2.4 What each file is for, in one line
 
 ### The maintained package
 
@@ -175,26 +175,26 @@ config and is threaded through explicitly.
 | `src/factorio_solar/config.py` | Loads `game_data.toml` and a run TOML; refuses game numbers that carry no source annotation. |
 | `src/factorio_solar/geometry.py` | Grid size, building footprints, periodic (toroidal) index arithmetic. |
 | `src/factorio_solar/network.py` | Supply/connection areas, reachability, and the periodic-linking conditions. |
-| `src/factorio_solar/chart.py` | The design chart derivation (panels, substations -> accumulators, spare tiles, poles) and the two counting bounds `reach_floor` / `axis_span_floor`, documented in [18-stage-a-conditions.md](18-stage-a-conditions.md) §18.0. |
-| `src/factorio_solar/backends/cpsat.py` | Builds and solves the packing model with OR-Tools CP-SAT across all cores; also exposes `presolve_refutes`, the cover-propagation filter of [19-packability-hypotheses.md](19-packability-hypotheses.md). |
+| `src/factorio_solar/chart.py` | The design chart derivation (panels, substations -> accumulators, spare tiles, poles) and the two counting bounds `reach_floor` / `axis_span_floor`, documented in [10-stage-a-conditions.md](10-stage-a-conditions.md) §10.0. |
+| `src/factorio_solar/backends/cpsat.py` | Builds and solves the packing model with OR-Tools CP-SAT across all cores; also exposes `presolve_refutes`, the cover-propagation filter of [11-packability-hypotheses.md](11-packability-hypotheses.md). |
 | `src/factorio_solar/penalty.py` | The fractional unsupported-cover LP: 0 exactly when a network packs, positive when it is close, infinite when no fractional cover exists at all. Reproduces the original author's `ExactCoverPenaltyLPHighs` to four decimals while reading every constant from the config. Solved with `highs-ipm`; this LP is degenerate and simplex is 11x slower. |
 | `src/factorio_solar/standalone.py` | Power and electric-network connectivity at a blueprint's literal coordinates, config-driven. Replaces three scripts that carried private copies of the game constants behind disagreeing environment variables. |
 | `src/factorio_solar/blueprint.py` | Encodes a solution as a Factorio 2.0 blueprint string, quality tags included. |
 | `src/factorio_solar/plot.py` | Renders a solution, optionally with periodic neighbours and supply areas. |
 | `src/factorio_solar/sweep.py` | Runs every planet x quality preset in turn and collects the results. |
 | `src/factorio_solar/runlog.py` | Verbosity levels, phase progress, optional full debug log file. |
-| `tools/substation_tradeoff.py`, `tools/tradeoff_chart.py` | Trade-off chart scripts behind [14-tradeoff-charts.md](14-tradeoff-charts.md). |
-| `tools/stage_a.py`, `tools/stage_loop.py` | Run Stage A alone, or the full chart-cell -> Stage A -> Stage B cycle, and audit the network against the conditions in [18-stage-a-conditions.md](18-stage-a-conditions.md). |
-| `tools/gpu_stage_a.py`, `tools/backward_search.py` | GPU/local-search network generation, forwards and backwards, behind the measurements in doc 18 and doc 19. |
+| `tools/substation_tradeoff.py`, `tools/tradeoff_chart.py` | Trade-off chart scripts behind [07-tradeoff-charts.md](07-tradeoff-charts.md). |
+| `tools/stage_a.py`, `tools/stage_loop.py` | Run Stage A alone, or the full chart-cell -> Stage A -> Stage B cycle, and audit the network against the conditions in [10-stage-a-conditions.md](10-stage-a-conditions.md). |
+| `tools/gpu_stage_a.py`, `tools/backward_search.py` | GPU/local-search network generation, forwards and backwards, behind the measurements in doc 10 and doc 11. |
 | `tools/oracle_dataset.py`, `tools/gpu_packability.py` | Build a labelled pack/no-pack dataset with the exact Stage B oracle, and the learned capacity surrogate trained on it. |
-| `tools/soft_coverage.py` | Coverage-as-objective search; produced the 25 000 kW witness, see [15-status.md](15-status.md) §15.6. |
+| `tools/soft_coverage.py` | Coverage-as-objective search; produced the 25 000 kW witness, see [08-status.md](08-status.md) §8.6. |
 | `tools/rank_penalty.py` | Score a whole pool with the penalty LP and write it back best-first. On the 2026-08-26 pool it dropped 1556 of 4315 networks (36%) as LP-infeasible in 1450 s at 30 workers. |
 | `tools/destroy_repair.py` | Large-neighbourhood search over networks, steered by the penalty LP's duals — the port of the original author's `_destroy_repair_candidate`. Asynchronous rolling-window scheduler; `--refill-dir` consumes fresh GPU pools as extra starts. |
 | `tools/penalty_descent.py` | Single-distributor descent. **Kept as evidence, not as a tool**: it measures that the feasible neighbourhood is 1-10% and contains no improvement, which is why destroy-and-repair exists. |
 | `tools/generate_loop.sh` | Runs the GPU annealer in rounds, writing pools for `--refill-dir`. Pairs with the CPU search so the card and the cores are busy at once. |
 | `tools/run_pipeline.py` | **The supported way to run the hunt.** search -> screen -> solve -> verify from one TOML; every game constant comes from the configuration and nothing is read from the environment. Defaults to an UNSEEDED search, which is the open problem; `--seeds` reproduces the solved seeded case. |
 | `tools/standalone_check.py` | Checks and draws whether a decoded solution powers itself with no neighbour tile present. |
-| `tools/wrap_fix.py`, `tools/verify/` | Superseded by `src/factorio_solar/standalone.py`. They carry private copies of the supply areas and wire reaches behind `SUB_SUPPLY`/`POLE_SUPPLY`/`SUB_WIRE`/`POLE_WIRE`, and the defaults disagree between scripts - `wrap_fix` defaults to legendary, the verifiers to normal. Prefer the module; see [15-status.md](15-status.md) §15.6 lesson 8. |
+| `tools/wrap_fix.py`, `tools/verify/` | Superseded by `src/factorio_solar/standalone.py`. They carry private copies of the supply areas and wire reaches behind `SUB_SUPPLY`/`POLE_SUPPLY`/`SUB_WIRE`/`POLE_WIRE`, and the defaults disagree between scripts - `wrap_fix` defaults to legendary, the verifiers to normal. Prefer the module; see [08-status.md](08-status.md) §8.6 lesson 8. |
 | `tools/legacy_target_bench.py`, `tools/video_bench.py`, `tools/verify_legacy_tile.py` | Benchmark and verify the rewrite against the original 8316 kW result and the video's own optimality argument. |
 | `tools/overnight_arms.sh` | Shell wrapper splitting a long standalone search across several worker arms. |
 | `config/game_data.toml` | Every game constant with its source; the single place numbers live. |

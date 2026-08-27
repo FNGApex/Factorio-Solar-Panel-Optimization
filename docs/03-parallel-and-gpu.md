@@ -1,4 +1,4 @@
-# 10. Going multi-core (and GPU) without Gurobi
+# 3. Going multi-core (and GPU) without Gurobi
 
 The original work used Gurobi's parallel branch-and-bound under a licence.
 With open-source solvers only, the parallelism has to come from somewhere
@@ -15,7 +15,7 @@ payoff-per-effort:
 | 3 | GPU-batch the two inner LPs and the feasibility oracle | GPU + all cores | medium–high | very large on the staged search |
 | 4 | Parallel B&B engine (FiberSCIP/UG, CBC `-threads`) on the monolithic MILP | all, sublinear | low–medium | modest |
 
-Model-level changes (§10.6) multiply whatever route is taken.
+Model-level changes (§3.6) multiply whatever route is taken.
 
 **Route 2 is done.** `src/factorio_solar/backends/cpsat.py` is the maintained
 solver, and everything below about Stage B in CP-SAT describes what it now
@@ -24,7 +24,7 @@ targets the unmaintained `legacy/` tree.
 
 ---
 
-## 10.0 First, the free win: stop asking HiGHS for threads
+## 3.0 First, the free win: stop asking HiGHS for threads
 
 `legacy/solve_system_highs.py` and `legacy/solve_system_highs_stage_A.py` both set
 `thread_count = 20` and pass it to HiGHS. HiGHS's MIP search is essentially
@@ -42,7 +42,7 @@ establish a baseline.
 
 ---
 
-## 10.1 Route 1 — application-level parallelism
+## 3.1 Route 1 — application-level parallelism
 
 ### 1a. Racing (poor-man's concurrent MIP)
 
@@ -77,7 +77,7 @@ def race(model_arrays, seeds=range(16), variants=None):
 
 Vary alongside the seed: `mip_heuristic_effort` (0.05 vs 0.5), `presolve`
 on/off, `mip_rel_gap`, and above all the *formulation* (dense-coverage vs
-prefix-coverage, §10.6). A portfolio of formulations beats a portfolio of seeds
+prefix-coverage, §3.6). A portfolio of formulations beats a portfolio of seeds
 on one formulation.
 
 Expected: 2–5x wall-clock on hard instances. It never loses to a single run.
@@ -96,7 +96,7 @@ own, and each case is tighter than the parent:
 | Root substation position | reduced by symmetry | |
 
 > Note: the two constructors named in this section, and
-> `construct_prefix_coverage_system` in §10.6, were unreachable dead code and
+> `construct_prefix_coverage_system` in §3.6, were unreachable dead code and
 > were removed in the fork's cleanup — recorded in the archived
 > `09-known-issues.md`. The recipes below are still valid
 > as *designs*; recover the constructors from git history, or apply the same
@@ -130,7 +130,7 @@ This is what Gurobi's parallel B&B does implicitly and worse: it has to
 known a priori here.
 
 Two properties make this safe: the cases are **exhaustive** (every feasible
-layout has some color pattern, and §2.7 proves only these are completable) and
+layout has some color pattern, and the archived `02-model.md` §2.7 proves only these are completable) and
 **disjoint** (patterns are mutually exclusive), so the best case-optimum is the
 global optimum, and infeasibility of all cases is a genuine infeasibility
 proof.
@@ -145,7 +145,7 @@ loop faster rather than replacing it.
 
 ---
 
-## 10.2 Route 2 — CP-SAT for the packing and cover models (implemented)
+## 3.2 Route 2 — CP-SAT for the packing and cover models (implemented)
 
 [OR-Tools CP-SAT](https://developers.google.com/optimization/cp) is Apache-2.0
 and is the one open-source solver that is *genuinely* multi-core: it runs a
@@ -158,7 +158,7 @@ It is also, structurally, the right tool for this problem:
 - Every variable except `z` is binary.
 - The core constraint is exact cover / packing — `AddExactlyOne` /
   `AddAtMostOne` per tile, which CP-SAT handles natively and propagates hard.
-- The lower-rank connectivity rows (§2.5) are **pure clauses**:
+- The lower-rank connectivity rows (archived `02-model.md` §2.5) are **pure clauses**:
   `node_j → (parent_1 ∨ parent_2 ∨ …)`. In a MILP that is a weak
   big-M-free inequality the LP barely sees; in CP-SAT it is a clause that
   unit-propagates.
@@ -277,7 +277,8 @@ constraints over the four color sums. `build_joint` already does the first part
 for a fixed distributor budget — positions are variables, footprints compete
 for floor, and a placement implies a distributor that reaches it. The awkward
 part is **periodic tileability**, which the staged search verifies with a
-winding certificate rather than a constraint (§7.2). Two options: keep the
+winding certificate rather than a constraint (archived
+`07-staged-search.md` §7.2). Two options: keep the
 fixed-corner bridges (a handful of fixed booleans), or solve without the
 periodicity constraint and reject in a lazy loop — solve, check the
 certificate, add a no-good clause forbidding that object set, repeat.
@@ -293,11 +294,11 @@ bounds, ranking). CP-SAT is CPU-only; there is no GPU version.
 CP-SAT also reasons poorly about mod-3 structure, which is why the colour
 balances are stated explicitly as redundant constraints rather than left to be
 derived (`--colour-cuts`, see
-[12-legendary-geometry.md](12-legendary-geometry.md) §12.4).
+[05-legendary-geometry.md](05-legendary-geometry.md) §5.4).
 
 ---
 
-## 10.3 Route 3 — GPU
+## 3.3 Route 3 — GPU
 
 Hand-optimisation pays off here, in one specific place. Expectations first:
 
@@ -405,7 +406,7 @@ CPU.
 
 Realistic expectation: the mask stage goes from ~10^4/s/core to ~10^7–10^8/s,
 three to four orders of magnitude more candidates per second. The LP scores
-then become the bottleneck, which §10.3a addresses.
+then become the bottleneck, which §3.3a addresses.
 
 ### 3c. Everything here is a torus convolution
 
@@ -441,12 +442,12 @@ of parallel destroy/repair chains or a parallel-tempering sweep, all resident
 on the device, with the CPU only handling the exact evaluations of survivors.
 This is the most speculative item here and the one with the highest ceiling; it
 is also a genuine rewrite of `CoordinateDestroyRepair`, whose geometry
-heuristics (§7.4) encode a lot of hard-won knowledge that would need porting
+heuristics (archived `07-staged-search.md` §7.4) encode a lot of hard-won knowledge that would need porting
 carefully rather than reimplementing from scratch.
 
 ---
 
-## 10.4 Route 4 — a single parallel B&B
+## 3.4 Route 4 — a single parallel B&B
 
 For the case of "solve this one MILP on 32 cores and prove it".
 
@@ -469,28 +470,28 @@ because the split is exhaustive and disjoint by construction.
 
 ---
 
-## 10.5 Recommended sequence
+## 3.5 Recommended sequence
 
 1. **Baseline.** Pick one fixed Stage-B instance and one Stage-A instance.
    Record time-to-first-incumbent and time-to-gap-5% for HiGHS at `threads=1`
    and `threads=20`. Everything below is measured against this. (30 minutes.)
-2. **Set `threads = 1`, add the racing harness** (§10.1a). Free 2–5x.
-3. **Add the color-pattern case split** (§10.1b) for the A+B target model.
+2. **Set `threads = 1`, add the racing harness** (§3.1a). Free 2–5x.
+3. **Add the color-pattern case split** (§3.1b) for the A+B target model.
    Near-linear scaling, and each subproblem is tighter than the parent.
-4. **Port Stage B to CP-SAT** (§10.2). **Done** — `backends/cpsat.py`. Racing
+4. **Port Stage B to CP-SAT** (§3.2). **Done** — `backends/cpsat.py`. Racing
    it against HiGHS per instance class remains possible; the two are
    complementary and the racing harness can run both.
-5. **GPU-batch the oracle** (§10.3b). This is the highest-value single change
+5. **GPU-batch the oracle** (§3.3b). This is the highest-value single change
    to the staged search and it does not touch any solver.
-6. **GPU-batch the penalty LP** (§10.3a), keeping HiGHS for exact re-scoring of
+6. **GPU-batch the penalty LP** (§3.3a), keeping HiGHS for exact re-scoring of
    the shortlist.
-7. Only then consider FiberSCIP (§10.4) or a GPU local search (§10.3d).
+7. Only then consider FiberSCIP (§3.4) or a GPU local search (§3.3d).
 
 Steps 2–3 are days. Steps 5–6 are weeks. Step 7 is a project.
 
 ---
 
-## 10.6 Model changes that multiply any of the above
+## 3.6 Model changes that multiply any of the above
 
 These help every route and some are already half-built in the repo.
 
@@ -500,7 +501,7 @@ prefix-sum formulation in `construct_prefix_coverage_system` expresses the same
 constraint with **4 nonzeros per rectangle** (16 with torus wrapping), a 20–50x
 reduction, at the cost of `dd` extra columns. The integer feasible set and the
 LP relaxation are identical; only the encoding changes. That constructor was marked as possibly broken and has
-been removed (§9.5); restoring it is the highest-leverage model change
+been removed (archived `09-known-issues.md` §9.5); restoring it is the highest-leverage model change
 available for the `legacy/` routes, because every LP in every route gets
 faster.
 
@@ -517,12 +518,12 @@ detection here because the symmetry group is known exactly.
 CP-SAT accepts hints, exposed as `solve --hint SOLUTION.JSON`. A good incumbent
 turns an optimality run into a bounding run. `legacy/support/utilities.validate_warm_start`
 checks one first. Note the counter-example in
-[15-status.md](15-status.md) §15.5: a *complete* hint over ~19k booleans made
+[08-status.md](08-status.md) §8.5: a *complete* hint over ~19k booleans made
 CP-SAT grind on hint repair and produce zero incumbents.
 
 **Tighten with the counting arguments already proved.** The color residue
 `M ≡ -9·N_solar (mod 4)`, the mod-3 pattern characterization, and the area
-identity `9S + 4A + 16R + 4N_sub + N_med = 2500` are all valid cuts. §5.7
+identity `9S + 4A + 16R + 4N_sub + N_med = 2500` are all valid cuts. Archived `05-stage-b-objectives.md` §5.7
 already adds three of them as "redundant strengthening rows" and explains why:
 they expose consequences the LP would otherwise have to derive from thousands
 of rows. Add more of them, everywhere.

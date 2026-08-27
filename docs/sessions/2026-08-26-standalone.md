@@ -16,7 +16,7 @@ tiles are one grid either way. Closing that gap is tomorrow's job.
 
 **Superseded.** The legendary 25 095 kW hunt was stopped by the user's
 decision, and the 25 095 kW question is now closed as a curiosity rather than
-open work. See `docs/15-status.md` §15.3 item 7 for the full record.
+open work. See `docs/08-status.md` §8.3 item 7 for the full record.
 
 What it had reached when killed, after 46 487 s (12 h 55 m) on 10 workers:
 
@@ -60,8 +60,8 @@ accumulator   anchor (49,39) -> (-1,39)
 result        239/239 panels, 80/80 accumulators, 0 unpowered, verified in game
 ```
 
-`tools/wrap_fix.py` does this mechanically. Documented in `docs/15-status.md`
-§15.9.1, including that it is a **hand modification of a solver result**.
+`tools/wrap_fix.py` does this mechanically. Documented in `docs/08-status.md`
+§8.9.1, including that it is a **hand modification of a solver result**.
 
 ### 2. Our normal-quality tiles are tiled-only — this is the open defect
 
@@ -187,4 +187,4 @@ Clean, `main` pushed, 154 tests passing. Blueprint strings now live on
 factoriobin, not in git (`blueprints/README.md` is the index; the 25 000 kW and
 24 885 kW links are live). The 24 990 kW tile was retired as superseded and its
 config renamed to `nauvis_legendary_replaceable_25000kw.toml`, which is the
-problem definition four test modules and §15.7 depend on.
+problem definition four test modules and §8.7 depend on.

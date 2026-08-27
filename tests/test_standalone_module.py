@@ -14,7 +14,7 @@ direction breaks a row.
 Nothing here reads the environment. The three scripts this module replaced took
 their supply areas and wire reaches from `SUB_SUPPLY` / `POLE_SUPPLY` /
 `SUB_WIRE` / `POLE_WIRE` with defaults that disagreed between scripts; see
-docs/15-status.md 15.6 lesson 8.
+docs/08-status.md §8.6 lesson 8.
 """
 
 from pathlib import Path
@@ -37,7 +37,7 @@ CALIBRATION = [
     ("blueprints/nauvis_normal_permanent_8316kw_invented.txt", NORMAL, 42, 3),
     ("blueprints/nauvis_normal_replaceable_8358kw_invented.txt", NORMAL, 39, 4),
     # Legendary, before and after the two entities were redrawn across the
-    # seam (docs/15-status.md 15.9.1). One grid throughout; only power changes.
+    # seam (docs/08-status.md 8.9.1). One grid throughout; only power changes.
     ("blueprints/nauvis_legendary_replaceable_25000kw.txt", LEGENDARY, 2, 1),
     ("blueprints/nauvis_legendary_replaceable_25000kw_standalone.txt",
      LEGENDARY, 0, 1),

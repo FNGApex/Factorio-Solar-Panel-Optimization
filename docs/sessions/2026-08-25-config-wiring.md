@@ -5,7 +5,7 @@ listed four next actions; this session closed items 2, 3 and 4 and left item 1 �
 the necessary-vs-sufficient gap in Stage A — untouched. It remains the blocker.
 
 This is a session record, not reference documentation. The durable parts were
-promoted into [`../13-architecture.md`](../13-architecture.md) §13.4 and §13.5
+promoted into [`../06-architecture.md`](../06-architecture.md) §6.4 and §6.5
 and into the two configs' own comments.
 
 ---

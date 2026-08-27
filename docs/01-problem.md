@@ -27,7 +27,7 @@ Tileability is a hard constraint.
 
 These are the normal-quality values. Quality changes the supply area and the
 wire reach; the maintained package reads every one of them, per tier, from
-`config/game_data.toml`. See [11-legendary-data.md](11-legendary-data.md).
+`config/game_data.toml`. See [04-legendary-data.md](04-legendary-data.md).
 
 In `legacy/`, footprints come from `util.block_indices(k, 0, size-1, grid)`.
 Supply areas come from `block_indices(k, 8, 9, …)` for substations (an 18x18
@@ -35,7 +35,7 @@ window offset so the 2x2 substation sits centered) and `block_indices(k, 3, 3, �
 for medium poles (7x7). Wire reach is a circular range measured between
 building centers — see
 [`legacy/support/utilities.py:circle_indices_mixed_offsets`](../legacy/support/utilities.py)
-and §2.5.
+and §2.5 of the archived `02-model.md`.
 
 A grid index `k` is the lower-left anchor tile of a building, with
 `(i, j) = divmod(k, 50)`. Coordinates are converted with `util.index_grid` in
@@ -129,8 +129,8 @@ For a 100x100 grid the legacy code pins two roboports at indices `2323` and
 `7373`, the centers of the bottom-left and top-right 50x50 quadrants.
 
 At legendary quality the ratios change and the target moves. See
-[12-legendary-geometry.md](12-legendary-geometry.md) and
-[15-status.md](15-status.md).
+[05-legendary-geometry.md](05-legendary-geometry.md) and
+[08-status.md](08-status.md).
 
 ## 1.5 What "feasible" means
 
@@ -141,12 +141,13 @@ A layout is admissible when all of the following hold:
 2. **Electric coverage** — every solar panel and accumulator has at least one
    of its tiles inside the supply area of some substation or medium pole.
 3. **Connectivity** — the network forms one connected wire graph. Modeled
-   either by lower-rank parent constraints in the MILP (§2.5) or by an exact
-   graph oracle in the staged search (§7.2).
+   either by lower-rank parent constraints in the MILP (archived `02-model.md`
+   §2.5) or by an exact graph oracle in the staged search (archived
+   `07-staged-search.md` §7.2).
 4. **Tileability** — copies of the tile must connect to each other. In the
    MILP this is forced by fixing corner substations 18 tiles apart across the
    seam; in the staged search it is verified with a winding-lattice
    certificate.
 5. **Roboport clearance** — the central 4x4 is reserved and must receive
    power.
-6. **Color feasibility** (staged and Stage-A models only) — see §2.7.
+6. **Color feasibility** (staged and Stage-A models only) — see the archived `02-model.md` §2.7.

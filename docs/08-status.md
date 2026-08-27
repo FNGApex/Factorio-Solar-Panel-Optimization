@@ -1,25 +1,25 @@
-# 15. Status and resume point
+# 8. Status and resume point
 
 Where the work stands, what is proven, what is open, and what to run next.
 
-## 15.1 Headline results
+## 8.1 Headline results
 
 | run | grid | quality | power | kW/tile | status |
 | --- | --- | --- | --- | --- | --- |
 | original project | 50x50 | normal | 8 316 kW | 3.3264 | published reference |
 | `nauvis_normal_permanent_8316kw` | 50x50 | normal | 8 316 kW | 3.3264 | reproduces the original model exactly (tested), and **proven optimal** over the original tile's own network — 337.6 s, 24 workers, 2026-08-25 |
 | `nauvis_normal_permanent_8316kw_invented` | 50x50 | normal | 8 316 kW | 3.3264 | TILED ONLY (3 grids standalone) — this project's own network — 198p 7s 2 poles, PERMANENT roboport, 2500/2500 exact cover, zero shared distributor positions with the published tile |
-| `nauvis_normal_replaceable_8358kw_invented` | 50x50 | normal | 8 358 kW | 3.3432 | TILED ONLY (4 grids standalone) — this project's own network — 199p 7s 5 poles, **PROVEN the ceiling for normal quality with a replaced roboport** (§15.2), 2500/2500 exact cover |
+| `nauvis_normal_replaceable_8358kw_invented` | 50x50 | normal | 8 358 kW | 3.3432 | TILED ONLY (4 grids standalone) — this project's own network — 199p 7s 5 poles, **PROVEN the ceiling for normal quality with a replaced roboport** (§8.2), 2500/2500 exact cover |
 | `nauvis_legendary_permanent_24885kw` | 50x50 | legendary | 24 885 kW | 9.9540 | verified in game |
-| **`nauvis_legendary_replaceable_25000kw`** | **50x50** | **legendary** | **25 000 kW** | **10.0000** | **best verified, in game** — the arithmetic ceiling, standalone after the two-entity hand fix of 15.9.1 |
-| `nauvis_legendary_replaceable_target25000kw_mixed` | 50x50 | legendary | — | — | INFEASIBLE at 239 panels for its hand-placed network only, see 15.5 |
-| `nauvis_100x100_legendary_replaceable_96600kw` | 100x100 | legendary | 96 600 kW | 9.6600 | abandoned, see 15.3 |
+| **`nauvis_legendary_replaceable_25000kw`** | **50x50** | **legendary** | **25 000 kW** | **10.0000** | **best verified, in game** — the arithmetic ceiling, standalone after the two-entity hand fix of 8.9.1 |
+| `nauvis_legendary_replaceable_target25000kw_mixed` | 50x50 | legendary | — | — | INFEASIBLE at 239 panels for its hand-placed network only, see §8.5 |
+| `nauvis_100x100_legendary_replaceable_96600kw` | 100x100 | legendary | 96 600 kW | 9.6600 | abandoned, see §8.3 |
 
 **The tile to build is `nauvis_legendary_replaceable_25000kw`**: 239 legendary
 solar panels, 80 legendary accumulators, 10 legendary medium poles, one central
 legendary roboport credited as four accumulators. 25 000 kW, 10.0000 kW/tile —
 the arithmetic ceiling of 15.2 — **verified in game and standalone**, after the
-two-entity correction of 15.9.1.
+two-entity correction of 8.9.1.
 
 A 24 990 kW tile from the same cell was the best for a while and is no longer
 shipped: same quality, same roboport policy, one panel fewer. Its config was
@@ -44,7 +44,7 @@ accumulators, 7 substations, 2 poles) and
 replaceable roboport, 199 panels, 165 accumulators, 7 substations, 5 poles).
 The permanent-roboport one is the practically important find: a design that
 is only optimal after the roboport is swapped out asks the player to do
-surgery on every copy, and this one needs no surgery. See §18.6–§18.7 for how
+surgery on every copy, and this one needs no surgery. See §10.6–§10.7 for how
 they were found — trading poles for substations at the same power and tile
 budget turns a nearly-rigid packing into a tractable one.
 
@@ -58,7 +58,7 @@ budget turns a nearly-rigid packing into a tractable one.
 > axis his are stronger. Moving entities cannot fix it: it is wire topology,
 > not drawing. See `docs/sessions/2026-08-26-standalone.md`.
 
-## 15.2 What is proven
+## 8.2 What is proven
 
 * **The grid is 50x50 and is not negotiable.** A roboport's logistic area is
   exactly 50x50 at every quality, so only this size tiles into one continuous
@@ -76,49 +76,49 @@ budget turns a nearly-rigid packing into a tractable one.
   roboport.
 * **8358.0 kW is PROVEN the ceiling for a 50x50 normal-quality tile with a
   replaced roboport.** Two counting bounds, `chart.reach_floor` and
-  `chart.axis_span_floor` (documented in [18-stage-a-conditions.md](18-stage-a-conditions.md)
-  §18.0), refute every chart cell worth more than 8358 kW at every
+  `chart.axis_span_floor` (documented in [10-stage-a-conditions.md](10-stage-a-conditions.md)
+  §10.0), refute every chart cell worth more than 8358 kW at every
   substation count. Combined with the earlier proof that Stage B is optimal
-  given the 8358 network (§15.1), normal quality is closed: no network and
+  given the 8358 network (§8.1), normal quality is closed: no network and
   no packing can do better.
 * **25 000 kW is the hard ceiling** for a 50x50 with the roboport credited.
   Exceeding it needs `p>=239, a>=81`, which leaves at most 9 network tiles;
   a 9-tile network must be 9 pure poles (substations are worse per tile), and
   9 poles avoiding the roboport do not exist. **This last step rests on a
   full-coverage argument** — every tile powered, not merely reachable. This
-  project has since established (doc 18) that a Stage A network only needs
+  project has since established (doc 10) that a Stage A network only needs
   the weaker placement-reach rule: every tile must lie in *some* distributor's
   window, not be powered by one. That rule does not force a 9-tile network to
   be 9 pure poles, so this bullet's last step does not hold as stated; see
-  §15.3 item 1 and the 25 095 kW question in §15.3 item 7, which is closed as
+  §8.3 item 1 and the 25 095 kW question in §8.3 item 7, which is closed as
   a curiosity: 25 095 kW is refuted standalone, unresolved tiled, and not
   worth the compute either way.
 * **The ceiling is attained by a buildable tile.** A 239-panel, 80-accumulator,
   10-pole layout reaches 25 000 kW. Two of its buildings were dark when the tile
   stood alone; moving them to their other wrapped positions fixed that at no
-  cost (15.9.1), and the corrected tile is verified in game.
+  cost (8.9.1), and the corrected tile is verified in game.
 * **239 panels + 80 accumulators physically fit.** With the network and the
   power rule dropped (`--relax-network`), 25 000 kW is FEASIBLE and **proven
   optimal in 350 s**, using 2 487 of 2 500 tiles. This is a relaxation: it does
   not exhibit a buildable tile, because the 13 leftover tiles are not required
   to form a working network. What it does prove is that the *packing* is not
-  the obstacle. See 15.3.
+  the obstacle. See §8.3.
 * **The colour rule survives into legendary.** With
   `c(i,j) = 2*(i%2)+(j%2)`, an exact cover needs leftover colour counts
   satisfying `m0-m3 = 0 (mod 3)` and `m1-m2 = 0 (mod 3)`. It is necessary, not
   sufficient, and it counts every leftover 1x1 tile — a pole tile and bare
   ground are the same thing to the colouring.
 * **The missing packability condition was found: cover propagation**, see
-  [19-packability-hypotheses.md](19-packability-hypotheses.md). A network
-  satisfying every condition in doc 18 can still fail to pack, and the
-  missing step is §18.4 (no uncoverable tile) run to a fixpoint rather than
+  [11-packability-hypotheses.md](11-packability-hypotheses.md). A network
+  satisfying every condition in doc 10 can still fail to pack, and the
+  missing step is §10.4 (no uncoverable tile) run to a fixpoint rather than
   once. `backends/cpsat.presolve_refutes` exposes it: on 87 networks Stage B
   proved unpackable it refuses all 87, mean 27 ms, and it has never refused a
   network that packs.
 
-## 15.3 What is open
+## 8.3 What is open
 
-1. **25 000 kW on the 50x50, standalone — DONE (15.9.1), by hand.** The
+1. **25 000 kW on the 50x50, standalone — DONE (8.9.1), by hand.** The
    239-panel layout's two dark entities were moved to their other wrapped
    positions, which cost nothing and made the tile standalone: 239 of 239
    panels and 80 of 80 accumulators connected, verified in game. It is a hand
@@ -143,14 +143,14 @@ budget turns a nearly-rigid packing into a tractable one.
 5. **Stage-A search is not migrated.** For a fixed network the choice is a
    minimum set cover, which is optimal at legendary but **not** below it — the
    original hand-tuned normal-quality network is 30 tiles against the cover's
-   40. So non-legendary results are a lower bound. The joint model (15.4)
+   40. So non-legendary results are a lower bound. The joint model (§8.4)
    sidesteps this where the distributor count is small enough to search.
 6. **Compute host.** Work can be offloaded to a separate machine over SSH. The
    32-core workstation remains the preferred host; nothing is blocked on this.
 7. **25 095 kW is no longer a question this project needs answered — closed
    as a curiosity on 2026-08-26.** The question was whether a 9-pole legendary
    network can host 239 panels + 81 accumulators, 95 kW (0.38%) above the
-   verified 25 000. Neither counting bound of doc 18 §18.0 refutes it, so it
+   verified 25 000. Neither counting bound of doc 10 §10.0 refutes it, so it
    was worth asking. It is retired unanswered because of what the two forms
    turned out to be worth, not because the search failed:
 
@@ -166,7 +166,7 @@ budget turns a nearly-rigid packing into a tractable one.
      the 60 s per-network budget expired, not that anything was proven). It
      was killed at that point rather than run to completion. Even a win here
      would only have produced another *tiled-only* tile — the open defect
-     recorded in the blockquote at the end of §15.1 — for 0.38% more power.
+     recorded in the blockquote at the end of §8.1 — for 0.38% more power.
 
    Reviving it needs no new theory, only patience: resume the hardest-first
    queue past network 800, or raise the per-network budget above 60 s so the
@@ -177,7 +177,7 @@ budget turns a nearly-rigid packing into a tractable one.
    `~/factorio-solar/logs/hunt_overnight_killed.log` on the compute server.
 
    The one live consequence: the "25 000 kW is the hard ceiling" bullet in
-   §15.2 rests on a full-coverage argument, and the packing needs only the
+   §8.2 rests on a full-coverage argument, and the packing needs only the
    weaker placement-reach rule, so that bullet's last step still does not hold
    *as stated*. Read it as proven for the standalone form (25 095 kW is
    refuted there) and unproven for the tiled form.
@@ -350,7 +350,7 @@ budget turns a nearly-rigid packing into a tractable one.
    Together: load average 12.9 -> **32.15 of 32**, GPU 0% -> **90-94%**, and
    time-to-first-improvement 950 s -> 37 s.
 
-## 15.4 The network is now searched jointly with the packing
+## 8.4 The network is now searched jointly with the packing
 
 `cpsat.build_stage_b` takes the electric network as *given*. Every network mode
 — `explicit`, `lattice`, `auto`, `cover` — fixes the distributor positions
@@ -382,7 +382,7 @@ pack?".
 Either `--search-*` flag switches the solve to the joint model. They are
 mutually exclusive with `--relax-network`.
 
-## 15.5 Things that were tried and did not work
+## 8.5 Things that were tried and did not work
 
 Recorded so they are not retried blindly.
 
@@ -392,7 +392,7 @@ Recorded so they are not retried blindly.
   172 incumbents in 9 minutes. Do not hint a complete assignment over ~19k
   booleans.
 * **Swapping one pole for a substation** to spend the 3 spare tiles. It cannot
-  raise the ceiling (15.2). The aligned-obstacle hypothesis — that a 2x2 hole
+  raise the ceiling (§8.2). The aligned-obstacle hypothesis — that a 2x2 hole
   packs better than scattered 1x1 holes — is untested at the 239-panel target:
   the first candidate network violated the colour rule, and a second,
   colour-legal one with the substation hand-placed at (35,35) was proven
@@ -407,7 +407,7 @@ Recorded so they are not retried blindly.
   ceiling was computable, asking CP-SAT to *also* find it was slower and less
   informative than fixing the counts and asking "does this pack?".
 
-## 15.6 Method that worked
+## 8.6 Method that worked
 
 1. **Compute the bound in exact arithmetic; let the solver answer only "does it
    pack?".** `Fraction` throughout means the integer objective is exact and the
@@ -480,7 +480,7 @@ Recorded so they are not retried blindly.
    run sets it; **no normal-quality run did**, which is exactly why the
    invented normal tiles came out as three and four separate grids.
 
-## 15.7 Reproducing the 25 000 kW tile
+## 8.7 Reproducing the 25 000 kW tile
 
 ```bash
 uv sync
@@ -516,7 +516,7 @@ uv run factorio-solar plot config/runs/nauvis_legendary_replaceable_25000kw.toml
 
 Set `--workers` to the core count of the machine running it.
 
-## 15.8 What is left
+## 8.8 What is left
 
 * **Place the 25 000 kW blueprint in game.** It is verified against the decoded
   artefact but has not been built. The `nauvis_legendary_permanent_24885kw` tile was verified in
@@ -526,9 +526,9 @@ Set `--workers` to the core count of the machine running it.
   poles because nothing blocks the centre, and its witness packing carries nine
   4x4 accumulator blocks that could host the roboport. It cannot beat 25 000 kW
   - that is the ceiling either way - but it is a cleaner tile if it completes.
-* **The 100x100 and the planet sweep**, unchanged. See 15.3.
+* **The 100x100 and the planet sweep**, unchanged. See §8.3.
 
-## 15.9 The standalone power rule
+## 8.9 The standalone power rule
 
 The 25 000 kW layout was reported self-sufficient and is not. It builds and it
 tiles; what it cannot do is stand alone, because two entities sit below the
@@ -556,7 +556,7 @@ every config whose blueprint is meant to be pasted, and deliberately not on the
 cannot light an 18x18 tile alone, so those exist only as members of a tiling.
 Forcing the strict rule on them drops the 18x18 from 3 150 kW to 945 kW.
 
-### 15.9.1 The 25 000 kW tile is standalone after all
+### 8.9.1 The 25 000 kW tile is standalone after all
 
 **Resolved by hand, 2026-08-25.** The two dark entities did not need a
 neighbour and did not need a re-solve. They needed to be drawn on the other

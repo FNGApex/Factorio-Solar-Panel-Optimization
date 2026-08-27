@@ -1,4 +1,4 @@
-# 13. The config-driven rewrite
+# 6. The config-driven rewrite
 
 The original code is a set of scripts with constants edited in place, a HiGHS
 MILP per script, and game data hardcoded across three modules. The rewrite
@@ -33,7 +33,7 @@ tests/                         81 tests, including exact reproduction of the ori
 Dependencies and the virtualenv are managed with `uv` (`pyproject.toml`,
 `uv.lock`). `uv sync` installs numpy, scipy, ortools, highspy, matplotlib.
 
-## 13.1 Configuration contract
+## 6.1 Configuration contract
 
 Two layers. **Game data** is shared and carries provenance; **runs** select a
 grid, a quality per entity, a network and solver settings, and point at the
@@ -97,7 +97,7 @@ entity.substation.supply_area.legendary = 0.0 is not verified.
 
 A test asserts that every shipped run depends on zero unverified values.
 
-## 13.2 Exact arithmetic
+## 6.2 Exact arithmetic
 
 `PowerModel` holds `Fraction`s, so the derived quantities are exact rather than
 floating point:
@@ -116,13 +116,13 @@ legendary `21*z = min(2205*Np, 6250*Na)`. No tolerance, no rounding.
 (`capacity / output_flow > c_on * D`). It is false on Nauvis at every quality
 and true on Vulcanus above normal, so the model reports rather than assumes it.
 
-## 13.3 Why CP-SAT
+## 6.3 Why CP-SAT
 
 Every variable except the power scalar is boolean, the core constraint is an
 exact cover, and the connectivity rows are pure clauses. That is CP-SAT's home
 ground, and unlike HiGHS's MIP search it is genuinely multi-core — a portfolio
 of workers sharing learned clauses (`num_workers`). See
-[10-parallel-and-gpu.md](10-parallel-and-gpu.md) for the full argument.
+[03-parallel-and-gpu.md](03-parallel-and-gpu.md) for the full argument.
 
 Two structural wins over the MILP formulation:
 
@@ -149,7 +149,7 @@ original HiGHS constructors remain in `legacy/objectives.py` and
 | `build_joint` | searched, positions are variables | does this network *budget* pack? |
 | `build_stage_b(require_power=False)` | absent | do the counts fit at all? (`--relax-network`) |
 
-## 13.4 What is reproduced, and how it is proved
+## 6.4 What is reproduced, and how it is proved
 
 `config/runs/nauvis_normal_permanent_8316kw.toml` targets the original problem, and carries the
 original tile's **own** network explicitly - the 5 substations and 10 medium
@@ -172,7 +172,7 @@ derives the original hardcoded model exactly:
 So the rewrite is not a reinterpretation: it derives the old constants from
 sourced data and reproduces them exactly.
 
-## 13.5 Network search
+## 6.5 Network search
 
 Two paths exist.
 
@@ -184,7 +184,7 @@ is then conditional on that one network, and a minimum cover is not unique.
 `cpsat.build_joint` places the distributors and the buildings in one model, so
 the positions are searched with the packing. It fixes the distributor *counts*
 rather than minimising them, and is reached with `--search-substations N` /
-`--search-poles N`. See [15-status.md](15-status.md) §15.4.
+`--search-poles N`. See [08-status.md](08-status.md) §8.4.
 
 The full Stage-A search from the original code — which also minimises the
 network and carries the winding certificate for tileability — still lives in
@@ -197,7 +197,7 @@ are untouched by the rewrite — the new package does not import those modules.
 
 ---
 
-## 13.6 Verbosity and logging
+## 6.6 Verbosity and logging
 
 The runner is quiet by default and prints only the result block. Three console
 levels, plus an independent log file.
@@ -245,7 +245,7 @@ The `bound` column is the solver's proof of the best still-possible objective.
 When incumbent and bound meet, the answer is proven optimal — watching that gap
 close is the cheapest way to judge whether a longer run is worth it.
 
-## 13.7 How long does it take?
+## 6.7 How long does it take?
 
 Measured on 32 cores, 16 workers unless noted, CP-SAT proving optimality:
 
@@ -276,7 +276,7 @@ within 1% of the final value appeared in well under a tenth of the total time.
   the remaining time buys certainty, not power.
 * **Workers scale well up to about the core count.** Set `--workers` a little
   below it; CP-SAT's portfolio genuinely uses them, unlike the HiGHS MIP the
-  original used (see [10-parallel-and-gpu.md](10-parallel-and-gpu.md)).
+  original used (see [03-parallel-and-gpu.md](03-parallel-and-gpu.md)).
 * **Do not run two large solves at once.** An earlier 50x50 run sharing the
   machine with a 54x54 run took over 600 s to reach a value the uncontended run
   found in 54 s.
@@ -285,7 +285,7 @@ within 1% of the final value appeared in well under a tenth of the total time.
 
 ---
 
-## 13.8 Sweeping planets and quality presets
+## 6.8 Sweeping planets and quality presets
 
 `factorio-solar sweep` runs the canonical 50x50 problem once per
 (planet, quality preset) pair, sequentially, writing a standalone config plus a
@@ -340,8 +340,8 @@ hand-optimised Nauvis network uses 5 substations + 10 poles = 30 tiles, beating
 the 36-tile normal-quality lattice this picks. So sweep results are a **lower
 bound** on achievable power for any preset whose infrastructure is not
 legendary. Closing that gap needs the Stage-A network search
-(§13.5), which is not yet migrated. At legendary the lattice *is* optimal
-(§12.3), so `all_legendary` results are tight.
+(§6.5), which is not yet migrated. At legendary the lattice *is* optimal
+(§5.3), so `all_legendary` results are tight.
 
 ### Failure handling
 
@@ -354,7 +354,7 @@ crashed and not silently defaulted:
 | vulcanus | rare_power | **skipped** | — | ... |
 ```
 
-That is the provenance rule (§13.1) doing its job: Vulcanus and Gleba cycle
+That is the provenance rule (§6.1) doing its job: Vulcanus and Gleba cycle
 data is still `verified = false`, so the sweep refuses to invent it. Filling in
 `[planet.vulcanus]` and `[planet.gleba]` in `config/game_data.toml` is the only
 change needed to make those four jobs run.
@@ -374,7 +374,7 @@ flow-limited at any quality; Vulcanus is expected to be, above normal quality.
 
 ---
 
-## 13.9 CLI surface
+## 6.9 CLI surface
 
 ```
 factorio-solar config <run.toml>                     validate and print the derived model
@@ -389,14 +389,14 @@ Options worth knowing on `solve`:
 | flag | why it exists |
 | --- | --- |
 | `--fix-panels N` / `--fix-accumulators N` | turns optimisation into a feasibility question. When the arithmetic ceiling is already known this is dramatically faster - it resolved a 100x100 in 23 s that optimisation had not cracked in 18 minutes. |
-| `--exact-cover` | requires every tile used. Much stronger propagation, but only valid when a cover actually exists (the colour rule of §12.4 is a cheap necessary check). |
+| `--exact-cover` | requires every tile used. Much stronger propagation, but only valid when a cover actually exists (the colour rule of §5.4 is a cheap necessary check). |
 | `--hint SOLUTION.JSON` | warm start, tiling a smaller solution across a larger grid. **Use with care** - a complete hint over ~19k booleans made CP-SAT grind on hint repair and produce zero incumbents. |
-| `--search-substations N` / `--search-poles N` | search the distributor positions jointly with the packing instead of fixing them first (§13.5). Either flag selects the joint model. |
+| `--search-substations N` / `--search-poles N` | search the distributor positions jointly with the packing instead of fixing them first (§6.5). Either flag selects the joint model. |
 | `--search-allow-wrap` | with a searched network, let supply areas wrap the seam. The tile then needs a neighbour to be fully powered. |
 | `--relax-network` | drop the network and the power rule: asks only whether the counts physically fit. A relaxation, so INFEASIBLE here rules the target out for every network. Mutually exclusive with `--search-*`. |
-| `--colour-cuts` | add the colour-balance equations (§12.4) as redundant constraints. They prune anchor parities; they cannot refute a target alone. |
+| `--colour-cuts` | add the colour-balance equations (§5.4) as redundant constraints. They prune anchor parities; they cannot refute a target alone. |
 | `--blueprint` | print a Factorio 2.0 blueprint string; `solve --output` also embeds it in the JSON. |
-| `-v` / `-vv` / `--log-file` | see §13.6. |
+| `-v` / `-vv` / `--log-file` | see §6.6. |
 
 `network.mode` selects how the electric network is chosen:
 
@@ -412,7 +412,7 @@ Options worth knowing on `solve`:
 
 | key | meaning |
 | --- | --- |
-| `panels` + `substations` | a **design chart cell** (§[17](17-design-chart.md)). The preferred form: accumulators follow from the ratio, and the medium poles come out of whatever tiles are spare. |
+| `panels` + `substations` | a **design chart cell** (§[17](09-design-chart.md)). The preferred form: accumulators follow from the ratio, and the medium poles come out of whatever tiles are spare. |
 | `budget` | a bare tile count, swept over every composition. The derivation run backwards - kept for exploration only, because the tile count is an output of the panel and accumulator counts, not an input. |
 | `corners` | force substations into three corners, the legacy tileability shortcut. Default `true`. Sufficient, not necessary - the decoded 8316 network has none of the three, so forcing them excludes it. |
 | `max_depth` | connectivity encoding. `0` (default) is the lazy subtour-cut loop; a positive value builds hop-indexed reachability up front, to that depth. Depth 8 admits the real 8316 network but was measured intractable at full candidate density: 4959 candidates, 34.9M clause literals, zero feasible points in 3600 s. Prune the candidate pool before turning it on. |

@@ -5,7 +5,7 @@ extends = "../game_data.toml"
 [run]
 name = "nauvis_normal_permanent_8316kw"
 # Every normal-quality constant this run needs carries a source in
-# game_data.toml, so unverified data is refused; see docs/11-legendary-data.md.
+# game_data.toml, so unverified data is refused; see docs/04-legendary-data.md.
 allow_unverified = false
 
 [grid]
@@ -40,7 +40,7 @@ accumulators = 0
 #
 # The previous `mode = "lattice", pitch = 25` never built at all - _lattice
 # requires the pitch to divide 50, and a substation lattice is capped at pitch
-# 18 anyway (supply area 18, and a 2x2 accumulator hides in any gap of 2 or
+# 10 anyway (supply area 18, and a 2x2 accumulator hides in any gap of 2 or
 # more; wire reach 18). The only divisor of 50 that passes is 10, which spends
 # 25 substations and 100 tiles against this network's 30. Nothing else on
 # 50x50 comes close, which is why the original author searched instead of

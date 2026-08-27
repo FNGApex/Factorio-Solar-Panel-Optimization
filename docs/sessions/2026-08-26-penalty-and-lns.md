@@ -178,7 +178,7 @@ by penalty, per §5 above.
 
 ## Repository state
 
-`uv run pytest -q` -> 165 passed. `docs/20-network-generation-research.md` holds
+`uv run pytest -q` -> 165 passed. `docs/12-network-generation-research.md` holds
 the literature survey and the ranked proposals behind all of this.
 
 One thing left alone deliberately: `.claude/settings.json` is deleted in the

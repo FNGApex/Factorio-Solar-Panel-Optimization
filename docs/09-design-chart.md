@@ -1,4 +1,4 @@
-# The design chart, and the full cycle
+# 9. The design chart, and the full cycle
 
 This document describes the pipeline as the original author actually derived
 it, and how that derivation is now encoded in code. It builds on the

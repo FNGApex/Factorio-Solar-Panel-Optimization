@@ -1,4 +1,4 @@
-# Stage A for a cell ABOVE what docs/15-status.md calls the hard ceiling.
+# Stage A for a cell ABOVE what docs/08-status.md calls the hard ceiling.
 #
 #   239 panels, 0 substations -> 81 accumulators + 4 credited, 9 spare
 #   9*239 + 4*81 + 9 + 16 = 2500  ->  25095.0 kW

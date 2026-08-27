@@ -48,7 +48,7 @@ def test_a_pole_across_the_seam_does_not_power_a_hanging_building():
 #
 # That is true of ONE of the panel's two drawings. A torus root has two, and
 # the same panel drawn at rows -1..1 is lit by that pole - which is precisely
-# the move 15.9.1 records for shipping the 25 000 kW tile, verified in game.
+# the move 8.9.1 records for shipping the 25 000 kW tile, verified in game.
 # The test therefore pinned an over-strict rule, and that rule produced a FALSE
 # OPTIMALITY CLAIM: asked for the author's own 8316 kW network under
 # `standalone_power = true`, the model proved 8148 kW optimal while his real

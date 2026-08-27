@@ -98,7 +98,7 @@ def _gpu_python(explicit: str | None) -> Path:
         raise SystemExit(
             f"GPU interpreter not found at {path}.\n"
             "The GPU stage needs the separate torch venv (see "
-            "docs/10-parallel-and-gpu.md); pass --gpu-python to point at it, "
+            "docs/03-parallel-and-gpu.md); pass --gpu-python to point at it, "
             "or run with --stages screen,solve,verify to skip the search.")
     return path
 

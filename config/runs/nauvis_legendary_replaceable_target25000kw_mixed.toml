@@ -54,7 +54,7 @@ positions = [[23, 23]]
 # with the accumulator footprint, where a 1x1 pole fragments the grid against
 # 3x3 and 2x2 pieces - the hypothesis is that this packs better.
 #
-# 13 network tiles instead of 10 spends the 3 spare tiles exactly, making
+# 06 network tiles instead of 10 spends the 3 spare tiles exactly, making
 # 239 panels + 80 accumulators an EXACT cover of all 2500 tiles. The pole
 # colours are (1,2,2,4), so m0-m3 = -3 and m1-m2 = 0: both divisible by 3,
 # which an exact cover requires.

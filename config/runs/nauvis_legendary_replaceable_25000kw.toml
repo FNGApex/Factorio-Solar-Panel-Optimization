@@ -1,6 +1,6 @@
 # Replaceable-roboport variant of the canonical 50x50 problem - the cell that
 # produced the 25 000 kW tile, which is the arithmetic ceiling for a credited
-# 50x50 and is standalone after the two-entity correction in docs/15.9.1.
+# 50x50 and is standalone after the two-entity correction in docs/08.9.1.
 #
 # This file was previously named for 24 990 kW, the best figure it had reached
 # at the time. Same problem, better answer.

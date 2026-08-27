@@ -6,7 +6,7 @@ Differences from the 1.1-era writer in ``support/blueprints.py``:
 * wires are a root-level ``wires`` array of ``[e1, c1, e2, c2]``
 * connector id 5 is the copper (power) wire
 
-See docs/11-legendary-data.md for the sourced format details.
+See docs/04-legendary-data.md for the sourced format details.
 """
 
 from __future__ import annotations

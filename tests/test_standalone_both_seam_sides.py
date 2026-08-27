@@ -4,7 +4,7 @@
 is drawn, not where it wraps. That rule is right. What is missing is that a
 torus root has TWO physical drawings, not one: a footprint whose torus anchor
 is row 49 can be drawn at rows 49..51 (below the box) or at rows -1..1 (above
-it). They are the same entity on the torus, and §15.9.1 records that choosing
+it). They are the same entity on the torus, and §8.9.1 records that choosing
 the other one is exactly what made the 25 000 kW tile standalone - it is what
 `tools/wrap_fix.py` does mechanically.
 

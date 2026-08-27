@@ -2,7 +2,7 @@
 
 This is the experiment that decides whether the project can INVENT a packable
 network or only reproduce one. The unseeded annealer already emits networks that
-satisfy every structural condition; docs/15-status.md 15.3 item 8 records that
+satisfy every structural condition; docs/08-status.md §8.3 item 8 records that
 all 4315 of them were refuted, because the only packability signal available at
 generation time is binary and false almost everywhere.
 

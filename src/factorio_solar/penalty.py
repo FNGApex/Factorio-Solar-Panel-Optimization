@@ -3,7 +3,7 @@
 `backends.cpsat.presolve_refutes` answers pack/refute. It is sound and fast and
 **binary**, and a binary signal that is false almost everywhere carries no
 gradient - which is why 4315 unseeded networks could all be refuted without the
-search learning anything from it (docs/15-status.md 15.3 item 8).
+search learning anything from it (docs/08-status.md §8.3 item 8).
 
 This module computes the measure the original author's own solver descended,
 generalised to any planet, quality tier and grid. Given a network, solve the LP

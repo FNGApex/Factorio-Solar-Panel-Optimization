@@ -1,7 +1,7 @@
 # Project signals
 
 Authored by `ax-signals-inferrer` from `apex signals scan` +
-`docs/03-repository-map.md` (read, trusted). Regenerate rather than hand-edit.
+`docs/02-repository-map.md` (read, trusted). Regenerate rather than hand-edit.
 
 ## Runtime
 
@@ -45,23 +45,23 @@ test/lint gates as local-only unless that changes.
 | Domain | Paths | Notes |
 | --- | --- | --- |
 | config layer | `src/factorio_solar/config.py` (566 lines: `Config`, `Value`, `Distributor`, `Building`, `PowerModel`, `load()`), `config/game_data.toml`, `config/runs/*.toml` | Exact `Fraction` arithmetic (`_exact`); `load()` refuses `verified = false` game numbers unless a run sets `allow_unverified`. Loader is the single point where TOML becomes typed config. |
-| geometry / network | `src/factorio_solar/geometry.py` (`Torus`, `build_masks`), `src/factorio_solar/network.py` (1154 lines: reachability, `periodic_certificate`, `colour_pattern`/`admits_colour_completion`, `iter_placement_covers`), `src/factorio_solar/chart.py` (390 lines: `cell`, `chart`, `admissible`, `ceiling`, the two counting bounds `reach_floor`/`axis_span_floor`) | Torus-window math and the design chart (panels/substations → derived cell). `chart.py` is documented in `docs/18-stage-a-conditions.md` §18.0; colour-cut theorem is `docs/18` §18.2, cover-propagation is `docs/19-packability-hypotheses.md`. |
-| solver | `src/factorio_solar/backends/cpsat.py` (653 lines: `build_stage_b`, `build_joint`, `presolve_refutes`, `solve`), `src/factorio_solar/cli.py` (`config\|solve\|sweep\|plot\|blueprint` subcommands), `src/factorio_solar/sweep.py` | CP-SAT (OR-Tools) backend, multi-core via `--workers`. `presolve_refutes` is the cover-propagation filter from `docs/19`. |
+| geometry / network | `src/factorio_solar/geometry.py` (`Torus`, `build_masks`), `src/factorio_solar/network.py` (1154 lines: reachability, `periodic_certificate`, `colour_pattern`/`admits_colour_completion`, `iter_placement_covers`), `src/factorio_solar/chart.py` (390 lines: `cell`, `chart`, `admissible`, `ceiling`, the two counting bounds `reach_floor`/`axis_span_floor`) | Torus-window math and the design chart (panels/substations → derived cell). `chart.py` is documented in `docs/10-stage-a-conditions.md` §10.0; colour-cut theorem is `docs/10` §10.2, cover-propagation is `docs/11-packability-hypotheses.md`. |
+| solver | `src/factorio_solar/backends/cpsat.py` (653 lines: `build_stage_b`, `build_joint`, `presolve_refutes`, `solve`), `src/factorio_solar/cli.py` (`config\|solve\|sweep\|plot\|blueprint` subcommands), `src/factorio_solar/sweep.py` | CP-SAT (OR-Tools) backend, multi-core via `--workers`. `presolve_refutes` is the cover-propagation filter from `docs/11`. |
 | Stage A tooling | `tools/gpu_stage_a.py` (needs `.venv-gpu`), `tools/oracle_dataset.py`, `tools/backward_search.py`, `tools/gpu_packability.py`, `tools/stage_a.py`, `tools/stage_loop.py`, `tools/soft_coverage.py` | Stage A = choose the electric network before packing. GPU tool requires the separate venv; the rest run under the normal `uv run` interpreter. |
 | output / rendering | `src/factorio_solar/blueprint.py`, `src/factorio_solar/plot.py`, `blueprints/*.txt` | Factorio 2.0 blueprint emit (quality tags) and matplotlib rendering. |
 | provenance (legacy) | `legacy/` (HiGHS/scipy pipeline: `objectives.py`, `coverage_objectives.py`, `staged_core/`, `staged_seeds/`, `support/`) | Retired, unmaintained, imported by nothing in `src/`. Must `cd legacy` before running anything in it (flat relative imports). Do not "fix" or import from it. |
-| tests | `tests/*.py` | One file per behavioural claim; see `docs/03-repository-map.md` for the mapping of test file → what it certifies (e.g. `test_colour_cut.py` ↔ `docs/18` §18.2, `test_cover_propagation.py` ↔ `docs/19`). |
+| tests | `tests/*.py` | One file per behavioural claim; see `docs/02-repository-map.md` for the mapping of test file → what it certifies (e.g. `test_colour_cut.py` ↔ `docs/10` §10.2, `test_cover_propagation.py` ↔ `docs/11`). |
 
 ## Cross-cutting notes
 
 - `archive/` is denied to agents by `.claude/settings.json` (Read/Glob/Grep
   deny rules) — never read or search it; it holds deliberately superseded
   docs/tools.
-- `docs/` numbered set is 01, 03, 10–15, 17–19; gaps (02, 04–09, 16) are
-  archived on purpose, per `docs/README.md`. `docs/13-architecture.md` is the
-  architecture reference, `docs/15-status.md` the results ledger,
-  `docs/18-stage-a-conditions.md` the Stage A network conditions,
-  `docs/19-packability-hypotheses.md` the cover-propagation finding.
+- `docs/` numbered set is 01-12, contiguous; 03, 10–15, 17–19; gaps are closed: the live set now runs 01-12 contiguously and the
+  retired pipeline's own docs are archived, per `docs/README.md`. `docs/06-architecture.md` is the
+  architecture reference, `docs/08-status.md` the results ledger,
+  `docs/10-stage-a-conditions.md` the Stage A network conditions,
+  `docs/11-packability-hypotheses.md` the cover-propagation finding.
 - Hardware, because it has been got wrong: the LOCAL machine is a Ryzen 9
   9950X3D, 16 cores / 32 threads, and is the bigger of the two. The compute
   server (`bear@192.168.1.122`) is an i7-8700K, 6 cores / **12 threads**, 31 GB.

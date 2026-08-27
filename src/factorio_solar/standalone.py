@@ -190,7 +190,7 @@ def wrap_fix(blueprint: dict, config) -> list[dict]:
     the box, or at rows -1..1, above it. They are the SAME entity on the torus
     and the blueprint merely chooses a side; only one choice may sit inside the
     tile's own supply areas. Choosing the other costs nothing and is what made
-    the 25 000 kW tile standalone (docs/15-status.md 15.9.1).
+    the 25 000 kW tile standalone (docs/08-status.md 8.9.1).
 
     The shift is the grid size from the configuration, not a hard-coded 50.
 

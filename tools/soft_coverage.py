@@ -304,7 +304,7 @@ def main():
         # 24-hour-class runs both went 0 -> 3 -> 317 inside two seconds and then
         # sat there; the 317 incumbent was the witness back verbatim, every
         # panel, accumulator and pole on its original tile. The search never
-        # left the hint's basin. docs/15-status.md 15.5 recorded exactly this
+        # left the hint's basin. docs/08-status.md §8.5 recorded exactly this
         # for the 100x100 and the lesson was not carried over. HINT_MODE=poles
         # keeps the network - the part that took longest to find - and lets the
         # packing move underneath it.

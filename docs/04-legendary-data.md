@@ -1,4 +1,4 @@
-# 11. Confirmed game data (Factorio 2.0 / Space Age, quality)
+# 4. Confirmed game data (Factorio 2.0 / Space Age, quality)
 
 Every number the solver uses is recorded in
 [`config/game_data.toml`](../config/game_data.toml) with a `source` URL and a
@@ -10,11 +10,11 @@ Sources are primary: Wube's published prototype data
 (`github.com/wube/factorio-data`), the official prototype API docs
 (`lua-api.factorio.com`), and the official wiki. Where those disagree with
 community material, the Wube sources win. Version checked: **2.1.14
-(06.08.2026)**; the values below are unchanged across the whole 2.x line.
+(6.08.2026)**; the values below are unchanged across the whole 2.x line.
 
 ---
 
-## 11.1 Quality tiers
+## 4.1 Quality tiers
 
 **Legendary is quality level 5, not 4.** It is a two-step jump over epic, and
 every multiplier below is a function of that level. Getting this wrong makes
@@ -58,7 +58,7 @@ defaults apply exactly.
 
 ---
 
-## 11.2 Solar panel and accumulator
+## 4.2 Solar panel and accumulator
 
 | | normal | uncommon | rare | epic | **legendary** |
 | --- | --- | --- | --- | --- | --- |
@@ -99,7 +99,7 @@ check anyway.
 
 ---
 
-## 11.3 Cycle constants and the ratio formula
+## 4.3 Cycle constants and the ratio formula
 
 | Quantity | Value | Note |
 | --- | --- | --- |
@@ -159,7 +159,7 @@ check lives in `PowerModel.flow_is_binding` rather than being assumed away.)
 
 ---
 
-## 11.4 Electric distribution — the geometry that matters most
+## 4.4 Electric distribution — the geometry that matters most
 
 Quality increases **both** supply area and wire reach, additively per level.
 
@@ -213,7 +213,7 @@ only *one* of its nine tiles powered.
 
 ---
 
-## 11.5 Blueprint format (2.0)
+## 4.5 Blueprint format (2.0)
 
 Confirmed for the blueprint writer, which was written against 1.1:
 
@@ -246,7 +246,7 @@ key. Stripping it globally corrupts filters and `recipe_quality`.
 
 ---
 
-## 11.6 Explicitly unconfirmed
+## 4.6 Explicitly unconfirmed
 
 Recorded so nothing is silently assumed:
 

@@ -5,7 +5,7 @@ and renamed every run and artefact; this one went after **item 1, the
 necessary-versus-sufficient gap**, and then stood up the GPU search the earlier
 handoff proposed.
 
-Durable conclusions are in [`../18-stage-a-conditions.md`](../18-stage-a-conditions.md).
+Durable conclusions are in [`../10-stage-a-conditions.md`](../10-stage-a-conditions.md).
 This file is the working record: what was measured, what was refuted, and what
 the next session should do.
 
@@ -138,7 +138,7 @@ bound, and that refutation is what proves 8358 kW is the normal-quality ceiling.
 
 **Legendary, 239 panels at 0 substations, 25095.0 kW** — *not* refuted. It is
 105 kW above the best tile this project has verified in game and 95 kW above
-what [`../15-status.md`](../15-status.md) §15.2 calls a hard ceiling.
+what [`../08-status.md`](../08-status.md) §8.2 calls a hard ceiling.
 
 The ceiling argument runs: exceeding 25000 kW needs 239 panels, which leaves 9
 network tiles; nine tiles must be nine pure poles, since substations are worse
@@ -167,7 +167,7 @@ packing decisions are far harder than normal-quality ones. A 4000-network run at
 | `tools/gpu_stage_a.py` | GPU stochastic local search over networks |
 | `tools/oracle_dataset.py` | exact labels in parallel, JSONL, `packs` or `capacity` |
 | `tools/gpu_packability.py` | the CNN surrogate, trained on those labels |
-| `docs/18-stage-a-conditions.md` | the conditions, with the evidence for each |
+| `docs/10-stage-a-conditions.md` | the conditions, with the evidence for each |
 
 Test count went 131 → 137 → 142; every claim above about a network is pinned by
 a test that runs without a solver.

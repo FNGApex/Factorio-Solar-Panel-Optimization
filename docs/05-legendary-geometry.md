@@ -1,4 +1,4 @@
-# 12. Rewriting the tile for legendary components
+# 5. Rewriting the tile for legendary components
 
 > **The grid is 50x50 and that is not negotiable.** A roboport's logistic area
 > is exactly 50x50 tiles, and two roboports join the same logistic network when
@@ -18,7 +18,7 @@ being the right question.
 
 ---
 
-## 12.1 What changes
+## 5.1 What changes
 
 | | normal | legendary | effect |
 | --- | --- | --- | --- |
@@ -31,7 +31,7 @@ being the right question.
 | Substation wire | 18 | **28** | |
 
 The ratio shift is the consequence of the two attributes being on different
-quality curves (§11.1): panel output x2.5, accumulator capacity x6, so the
+quality curves (§4.1): panel output x2.5, accumulator capacity x6, so the
 ratio scales by 5/12.
 
 **Density ceiling.** Ignoring the network entirely, a balanced mix costs
@@ -46,7 +46,7 @@ per tile before any layout work.
 
 ---
 
-## 12.2 The network gets almost free — and poles beat substations
+## 5.2 The network gets almost free — and poles beat substations
 
 Coverage efficiency is *tiles powered per tile spent*:
 
@@ -62,7 +62,7 @@ At normal quality the substation is the better deal, which is why the original
 **inverts**: a 1x1 medium pole powers 289 tiles for one tile of floor. The
 cheapest possible network is medium poles alone.
 
-## 12.3 The pitch argument
+## 5.3 The pitch argument
 
 A building needs only *one* of its tiles powered:
 
@@ -120,7 +120,7 @@ That arrangement also passes the colour rule of 12.4: its colour counts are
 
 ---
 
-## 12.4 The colour obstruction still bites
+## 5.4 The colour obstruction still bites
 
 Colour each tile `c(i,j) = 2*(i%2) + (j%2)`. On an even torus each colour has
 exactly a quarter of the tiles. Then:
@@ -160,7 +160,7 @@ single result shows is that colour legality does not carry an exact cover for
 that network; it does not establish a general obstruction around isolated 1x1
 holes. Exact covers with scattered 1x1 pole holes do exist: with the network
 searched rather than fixed, a 50x50 tile with 1 substation and 9 poles covers
-all 2 500 tiles exactly (§12.8). **The legendary tile should nonetheless not
+all 2 500 tiles exactly (§5.8). **The legendary tile should nonetheless not
 demand an exact cover by default.** A handful of wasted tiles is the price, and
 it is a fixed cost, not a proportional one.
 
@@ -180,7 +180,7 @@ redundant constraints for that pruning.
 
 ---
 
-## 12.5 Results
+## 5.5 Results
 
 All solved with CP-SAT (`ortools`), 8-16 workers, from
 `config/runs/legendary_*.toml`.
@@ -220,7 +220,7 @@ not 4.
 
 ---
 
-## 12.6 Why 50x50, and what it costs
+## 5.6 Why 50x50, and what it costs
 
 The table in 12.5 shows 36x36 and 54x54 scoring higher per tile than a 50x50
 tile can. They are still the wrong answer, because kW/tile is not the only
@@ -259,7 +259,7 @@ So insisting on 50x50 with logistics coverage costs about **1.0%** of the
 theoretical maximum before any packing loss. That is the price of a blueprint
 that builds itself, and it is the same trade the original 8316 kW design made.
 
-## 12.6b Torus coverage is not standalone coverage
+## 5.6b Torus coverage is not standalone coverage
 
 The model was not wrong here; it was answering a different question.
 
@@ -288,7 +288,7 @@ The fix costs nothing. Anchoring the first supply window flush with tile 0
 `network.contained_positions()` computes this, `network.unpowered_tiles(...,
 wrap=False)` checks it, and `network.mode = "auto"` applies it by default via
 `self_contained = true`. Tests cover it, including one that reproduces the
-original failure so the regression cannot return. The joint model ([15-status.md](15-status.md) §15.4)
+original failure so the regression cannot return. The joint model ([08-status.md](08-status.md) §8.4)
 enforces the same rule unless `--search-allow-wrap` is passed.
 
 A periodic model must be explicit about *which* wrapped quantities are
@@ -296,12 +296,12 @@ physical. Building footprints may straddle the seam, because the neighbour
 leaves those tiles empty. **Supply areas may not**, unless the tile is only
 ever placed with all its neighbours present.
 
-## 12.7 The recommended tile
+## 5.7 The recommended tile
 
 **50x50, one central legendary roboport at (23,23), ten legendary medium poles
 from the minimum set cover** (`network.mode = "cover"`; the solved positions
 are in `results/nauvis_legendary_permanent_24885kw.json`). Nine poles cover the area but cannot avoid
-the roboport (§12.3).
+the roboport (§5.3).
 
 Reproduce with:
 
@@ -339,7 +339,7 @@ costs, not as candidates.
 
 ---
 
-## 12.8 Crediting a temporary roboport
+## 5.8 Crediting a temporary roboport
 
 The roboport is only needed while the farm builds itself. Once built it can be
 removed and its 16 tiles refilled with **exactly four accumulators** (4 x 2x2 =
@@ -363,7 +363,7 @@ need building, so more floor goes to panels.
 | roboport credited as 4, at the ceiling | 239 | 80 (+4) | **25 000** | **10.0000** |
 
 The 238-panel row is the arithmetic for one panel short of the ceiling. The tile
-this project ships is the 239-panel row; see 15-status.md 15.9.1.
+this project ships is the 239-panel row; see 08-status.md 8.9.1.
 
 **25 000 kW is the ceiling**, and it is reachable only at 239 panels. Proof:
 exceeding 25 000 needs `p >= 239` and `a >= 81`, costing
@@ -381,7 +381,7 @@ accumulators is **feasible and proven optimal at 25 000 kW in 350 s**, using
 required to power anything — so it exhibits no buildable tile. It does show the
 packing is not the obstacle. The open question is whether a 239-panel packing
 exists whose 13 leftover tiles also form a working network. See
-[15-status.md](15-status.md).
+[08-status.md](08-status.md).
 
 ### The substation swap
 

@@ -90,7 +90,7 @@ def _lit_in_some_drawing(torus: Torus, root: int, size: int,
     anchor is row 49 can be drawn at rows 49..51, below the box, or at rows
     -1..1, above it; they are the same entity on the torus and the blueprint
     may use either. Choosing the other drawing is what made the 25 000 kW tile
-    standalone (docs/15-status.md 15.9.1) and is what `tools/wrap_fix.py` does.
+    standalone (docs/08-status.md 8.9.1) and is what `tools/wrap_fix.py` does.
 
     `_reaches` deliberately answers the narrower question - does a distributor
     power THIS drawing - and `tests/test_standalone_power.py` pins that. The

@@ -26,8 +26,8 @@ is never committed by accident.
 solar panels, 80 legendary accumulators, 10 legendary medium poles and one
 central legendary roboport credited as four accumulators, at 10.0000 kW/tile.
 That is the arithmetic ceiling for a credited 50x50, it is verified in game, and
-it is standalone after a two-entity hand correction; see `docs/15-status.md`
-§15.9.1, including the note that it is a hand modification of a solver result
+it is standalone after a two-entity hand correction; see `docs/08-status.md`
+§8.9.1, including the note that it is a hand modification of a solver result
 rather than a solver result.
 
 If you want a tile that keeps its roboport, build

@@ -1,6 +1,6 @@
-# 20. Inventing a packable network: research notes
+# 12. Inventing a packable network: research notes
 
-[15-status.md](15-status.md) §15.3 item 8 states the open problem: from a
+[08-status.md](08-status.md) §8.3 item 8 states the open problem: from a
 random start, generate a 5-substation + 10-pole network on the 50x50 torus
 whose leftover floor admits an exact cover by 198 panels and 168 accumulators,
 standalone as one grid. 4 315 unseeded annealer outputs, all structurally
@@ -8,13 +8,13 @@ valid, were all refuted by cover propagation. This document is the research
 answer to "why, and what to do instead". Its two central findings were not on
 the suggested reading list: **the author's own invention machinery is sitting
 in `legacy/`, runnable, and uses three mechanisms the current pipeline has
-none of** (§20.4), and **the packable set is almost certainly too small for
+none of** (§12.4), and **the packable set is almost certainly too small for
 any unguided sampler to hit, ever — the failure is measure, not coverage**
-(§20.2).
+(§12.2).
 
 ---
 
-## 20.1 The problem, stated so the zero slack is visible
+## 12.1 The problem, stated so the zero slack is visible
 
 Choose positions for 5 substations (2x2, 18x18 supply, 18 wire), 10 medium
 poles (1x1, 7x7 supply, 9 wire) on a 50x50 torus with a roboport fixed at
@@ -30,14 +30,14 @@ poles (1x1, 7x7 supply, 9 wire) on a 50x50 torus with a roboport fixed at
 
 Zero slack. Every tile is spoken for, so this is exact cover, not packing with
 waste, and a single tile that the forced-placement cascade strands refutes the
-whole network (doc 19). The conditions above are all necessary and jointly
+whole network (doc 11). The conditions above are all necessary and jointly
 nowhere near sufficient: 4 315 of 4 315 networks satisfying every one of them
 were refuted, in 9.4 s total, while the author's network passes the identical
 path in 4.6 s (PACKS).
 
 ---
 
-## 20.2 Diagnosis: the target has measure ~zero under the sampler's measure
+## 12.2 Diagnosis: the target has measure ~zero under the sampler's measure
 
 The status ledger calls this "a coverage problem in the annealer". The
 evidence supports something stronger: **no amount of unguided sampling of the
@@ -46,7 +46,7 @@ structurally-valid set can work**, for two reasons that compound.
 **(i) The packable set is plausibly a few dozen networks out of ~10^40.**
 The fixed roboport breaks torus translation symmetry — a translate of the
 author's network moves the roboport, so translates are *not* free packable
-networks. Doc 18.6 measured the packable set around the author's network:
+networks. Doc 10.6 measured the packable set around the author's network:
 exactly three networks (the original, and one pole slid to (4,30) or (8,30)),
 closed under BFS at depth 2 including two-move teleports. If those three
 orbits (times the ≤8 dihedral symmetries that fix the roboport centre at
@@ -60,11 +60,11 @@ not under-sampling; it is the expected value.
 
 **(ii) The annealer's fitness contains no packability term at all.**
 `tools/gpu_stage_a.py:violations` scores reach, overlap, components, roboport,
-holes (§18.4 step zero only), colour, winding and standalone — every term
+holes (§10.4 step zero only), colour, winding and standalone — every term
 structural, every term zero on vast plateaus. Once a chain reaches score 0 it
 has nowhere to descend; the sawtooth reheats move it *within* the plateau. The
 only packability-shaped term, `_holes`, is the first iteration of the doc-19
-fixpoint, and doc 19 proved the separation between packing and refuted
+fixpoint, and doc 11 proved the separation between packing and refuted
 networks is invisible at that snapshot depth ("no static statistic
 separates"). So the search optimises exactly the thing that has been proven
 not to correlate with the answer, and stops.
@@ -72,10 +72,10 @@ not to correlate with the answer, and stops.
 **What follows.** Two exits exist, and only two:
 
 * **change the measure** — give the search a *graded* signal that decreases
-  toward packability, so descent replaces sampling (§20.4: the author did
+  toward packability, so descent replaces sampling (§12.4: the author did
   exactly this); or
 * **shrink the support** — derive the structured family the packable networks
-  live in and enumerate it under the 30 ms filter (§20.3, §20.5 P2).
+  live in and enumerate it under the 30 ms filter (§12.3, §12.5 P2).
 
 Diversity tricks alone (MAP-Elites, uniform XOR-sampling of the valid set,
 more chains, longer runs) redistribute samples over the same plateau and
@@ -83,7 +83,7 @@ inherit the 10^-30. They only help *combined* with one of the two exits.
 
 ---
 
-## 20.3 The structure the packable networks actually have
+## 12.3 The structure the packable networks actually have
 
 Reading the coordinates in `results/packable_seeds.json` (the author's
 network and its two packable neighbours) against the geometry:
@@ -109,7 +109,7 @@ Three facts, none coincidental:
   double-coverage.** The supply areas tessellate. The unpowered floor is a
   union of near-rectangular corridors between abutting supply edges, and the
   packing's 3x3/2x2 rows fill corridors whose widths are compatible with
-  {2,3} arithmetic. Doc 19's cascade reading says the same thing dynamically:
+  {2,3} arithmetic. Doc 11's cascade reading says the same thing dynamically:
   the forcing chains seed at supply-window seams and close only when the seam
   offsets are right, `7 = 11 − 4` being one arithmetic that closes.
 
@@ -127,7 +127,7 @@ samples generic point sets.
 
 ---
 
-## 20.4 What the author actually did — it is in `legacy/`, and it is none of the things this project built
+## 12.4 What the author actually did — it is in `legacy/`, and it is none of the things this project built
 
 The video never claims the 8316 network was hand-designed, and upstream's
 README says the opposite (fetched 2026-08-26, verbatim): *"This is the staged
@@ -152,7 +152,7 @@ it to zero. "Penalty is guidance, never a hard filter" (his docstring). The
 current pipeline's only packability signal is binary
 (`presolve_refutes`: pack/refute), applied *after* generation. A binary
 signal that is false almost everywhere carries no gradient — the exact
-failure §18.7 measured for the learned classifier. Note the LP penalty is
+failure §10.7 measured for the learned classifier. Note the LP penalty is
 also *sound as a refuter* (positive LP minimum ⇒ no integer cover with
 eligible placements) and, unlike cover propagation's verdict, it is ordered.
 
@@ -168,7 +168,7 @@ the penalty gives each niche a direction to descend.
 (`construct_network_floor_coverage_system_tileable_fixed_corners_color_obstacle`)
 whose constraints — corner substations for tileability, full 5x5-fictitious
 coverage, colour completion, pole–pole spacing exclusion — produce exactly
-the chain-and-lattice grammar of §20.3. The seeds do not pack (penalty ~27);
+the chain-and-lattice grammar of §12.3. The seeds do not pack (penalty ~27);
 they are merely *in the right family*, and the penalty descent does the rest.
 
 So the honest answer to "what did the author know that the project does not"
@@ -182,11 +182,11 @@ repo; upstream's README references it without linking it; web searches on the
 design's signatures (8316, 198 panels, 50x50 perfect tile) surface only the
 generic ratio literature and upstream's GitHub. The in-repo transcript
 summary (`archive/docs/16-original-methodology.md`, from `video.txt`) is the
-best remaining source and is already digested into doc 17.
+best remaining source and is already digested into doc 9.
 
 ---
 
-## 20.5 What the literature says
+## 12.5 What the literature says
 
 Genuinely load-bearing:
 
@@ -196,7 +196,7 @@ Genuinely load-bearing:
   [arXiv:2011.10983](https://arxiv.org/abs/2011.10983). Single square size
   only: the tiling, when it exists, is rigidly forced brick structure. Our
   mixed {2x2, 3x3} case is not covered, but the moral transfers and matches
-  doc 19 exactly: square tilings of obstructed regions are *forced-chain*
+  doc 11 exactly: square tilings of obstructed regions are *forced-chain*
   objects, and existence hinges on obstacle offsets, not counts. The same
   paper records that maximum **packing** of 2x2 squares in a polyomino with
   holes is NP-hard — holes are essential to the hardness, which is our
@@ -211,8 +211,8 @@ Genuinely load-bearing:
   ([math.ucla.edu/~pak](https://www.math.ucla.edu/~pak/papers/domino6.pdf))
   shows invariants beat colourings, but for square-only tile sets the ribbon
   machinery degenerates. de Bruijn's brick theorem addresses boxes, not
-  obstructed regions. Doc 19 measured the same fact empirically: refutations
-  owe nothing to counting (§19.3, counts dropped, verdicts unchanged). Do not
+  obstructed regions. Doc 11 measured the same fact empirically: refutations
+  owe nothing to counting (§11.3, counts dropped, verdicts unchanged). Do not
   hunt further invariants; the colour cut is probably all there is.
 * **Knuth's DLX** ([arXiv:cs/0011047](https://arxiv.org/abs/cs/0011047))
   solves exact cover of this size easily, but CP-SAT presolve already answers
@@ -228,7 +228,7 @@ Genuinely load-bearing:
 * **Near-uniform sampling via XOR constraints** (Gomes, Sabharwal, Selman,
   NIPS 2006) — the principled way to sample the valid set uniformly. Listed
   for honesty: uniformity over the plateau does **not** fix a 10^-30 target
-  (§20.2) and is not proposed alone.
+  (§12.2) and is not proposed alone.
 
 Not applicable, checked so it is not re-proposed: facility-location /
 p-dispersion literature optimises coverage objectives our reach rule already
@@ -238,7 +238,7 @@ minimised waste).
 
 ---
 
-## 20.6 Proposals, ranked
+## 12.6 Proposals, ranked
 
 **P1 — Run the author's own machine (and then port its fitness).**
 *Idea:* `legacy/staged_solver_highs.py` is the only method that has ever
@@ -258,7 +258,7 @@ binary filter and P1 demotes below P2. This one plot is the cheapest
 experiment in this document and settles the most.
 
 **P2 — Enumerate the structured family under the 30 ms filter.**
-*Idea:* parameterise §20.3's grammar — two orthogonal pole chains (start,
+*Idea:* parameterise §12.3's grammar — two orthogonal pole chains (start,
 length, spacing 7 with ±1 colour-preserving jogs), substations on 18-lattice
 alignments plus ≤2 floaters — and screen the *entire* family with the cheap
 conditions plus `presolve_refutes`. *Why it should work:* every known
@@ -279,7 +279,7 @@ packable set is not where the evidence points, which no sampling run can.
 2x2/1x1 "tiles"), then test each cover's hole-set for network validity —
 reach, wire, certificate, standalone are all microsecond checks on 15 points.
 Packability holds *by construction*; the direction of conditioning flips.
-*Why it should work:* the relaxation experiments (§15.2, §15.5) show CP-SAT
+*Why it should work:* the relaxation experiments (§8.2, §8.5) show CP-SAT
 finds such covers in minutes when the network rules are absent, and
 randomised search branching yields diverse covers. *Cost:* per-cover solve
 minutes on CPU; a pool of 10^3–10^4 covers is compute-server-days. *Falsify
@@ -288,9 +288,9 @@ reach-valid (unreached-tile count). If random covers scatter holes and reach
 fails by hundreds of tiles with no gradient, stop — that is the same
 measure-zero wall from the other side. Mitigation worth one experiment: bias
 hole positions with the reach convolution as a *soft* objective
-(soft-coverage method, §15.6 item 3, which already rescued the 25 000 kW
+(soft-coverage method, §8.6 item 3, which already rescued the 25 000 kW
 tile). Note `build_joint` — the hard-constraint version of exactly this —
-stalls; the lesson of §15.6 is that flipping the hard constraint to an
+stalls; the lesson of §8.6 is that flipping the hard constraint to an
 objective is what un-stalls such models.
 
 **P4 — Penalty-guided GPU annealing with a QD archive (the port of P1's
@@ -305,23 +305,23 @@ days of engineering; needs the GPU — **not run, ask first**. *Falsify
 cheaply:* P1(b)'s gradient plot is the same gate; if the penalty landscape
 is flat, this dies with P1.
 
-**P5 — The seam transfer-matrix theory (doc 19 §19.6 item 2, endorsed).**
+**P5 — The seam transfer-matrix theory (doc 11 §11.6 item 2, endorsed).**
 *Idea:* if the cascade restricted to a seam strip is a finite-state system,
 the accept-set of pole offsets is a regular language and Stage A becomes
-closed-form generation. *Why plausible:* §20.3's spacing-7 chains are
+closed-form generation. *Why plausible:* §12.3's spacing-7 chains are
 exactly what a periodic accept-set looks like from outside. *Cost:* a
 research afternoon for the synthetic-strip experiment already specified in
-doc 19. *Payoff if true:* subsumes P2 with a proof instead of an enumeration.
+doc 11. *Payoff if true:* subsumes P2 with a proof instead of an enumeration.
 Highest variance, highest ceiling.
 
-Explicitly **not** proposed: more unseeded annealing at any scale (§20.2);
+Explicitly **not** proposed: more unseeded annealing at any scale (§12.2);
 uniform/XOR sampling of the valid set alone (same subsection); further
-colouring or counting invariants (§20.5, refuted by §19.3); a packability
-classifier trained on the existing positives (§18.7, twice-measured failure).
+colouring or counting invariants (§12.5, refuted by §11.3); a packability
+classifier trained on the existing positives (§10.7, twice-measured failure).
 
 ---
 
-## 20.7 First move
+## 12.7 First move
 
 Run P1's falsification hour, on the compute server or locally (it is
 milliseconds per LP):
@@ -345,7 +345,7 @@ honest shape.
 
 ## Change log
 
-* 2026-08-26 — created: diagnosis (measure, not coverage), the §20.3
+* 2026-08-26 — created: diagnosis (measure, not coverage), the §12.3
   tessellation grammar read off the packable coordinates, discovery that the
   author's invention machinery (penalty LP + basin archive + structured MILP
   seeds) survives in `legacy/staged_solver_highs.py`, literature review

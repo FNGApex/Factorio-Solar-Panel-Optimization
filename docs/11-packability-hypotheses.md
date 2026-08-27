@@ -1,10 +1,10 @@
-# 19. The missing condition: cover propagation
+# 11. The missing condition: cover propagation
 
-[18-stage-a-conditions.md](18-stage-a-conditions.md) closed with an open
+[10-stage-a-conditions.md](10-stage-a-conditions.md) closed with an open
 problem: networks satisfying every condition the project could state were being
 proved unpackable by CP-SAT **at presolve, in under 0.1 seconds**, and nothing
 in the project's vocabulary could say why. This document answers that. The
-answer was found by doing the one experiment §18.8 asked for — reading the
+answer was found by doing the one experiment §10.8 asked for — reading the
 solver's own log — and it changes what Stage A is.
 
 **Summary of the finding.** The contradiction CP-SAT sees is a *forced-placement
@@ -16,20 +16,20 @@ legal covering at all. This is a sound, cheap, mechanically checkable necessary
 condition — call it **condition 8, cover propagation** — and with one level of
 probing added it reproduces the oracle's verdict on **every one of the 195
 oracle-judged networks in the project's datasets except three**, with **zero
-false refusals** of the networks known to pack. MEASURED, tables in §19.3.
+false refusals** of the networks known to pack. MEASURED, tables in §11.3.
 
 Two facts about it deserve headlines of their own:
 
 * **The refutation never uses the panel and accumulator counts.** Rebuilding the
   oracle's model *without* `fix_panels`/`fix_accumulators` leaves every presolve
-  verdict unchanged (§19.3, MEASURED). Every refuted network in the datasets is
+  verdict unchanged (§11.3, MEASURED). Every refuted network in the datasets is
   refuted by pure geometry — the exact cover cannot even exist, at any
   composition. The colour cut, which is a counting argument, is doing none of
   this work.
 * **No static statistic separates packing from refuted networks.** The initial
   option-count histograms, the singleton-tile locations, the two-option-tile
   locations — all essentially identical between the three packing networks and
-  their refuted neighbours (§19.4, MEASURED). The separation exists only
+  their refuted neighbours (§11.4, MEASURED). The separation exists only
   *dynamically*, after the cascade runs. This is why two years of static
   hypotheses (free-region sizes, per-colour capacities, local pole patterns)
   per-colour capacities, local pole patterns) has died: at the granularity
@@ -37,7 +37,7 @@ Two facts about it deserve headlines of their own:
 
 ---
 
-## 19.1 How it was found
+## 11.1 How it was found
 
 `solver.parameters.log_search_progress = True` on a refuted network
 (substation `(38,8)` moved to `(38,10)`, the first refuted row of
@@ -65,13 +65,13 @@ The count constraints (`kLinearN`) appear in the summary only as
 exactly-one propagation, run to fixpoint, ending in an empty constraint. No
 branching, no conflicts, no LP: `conflicts: 0, branches: 0`.
 
-So the "something cheap and local" of §18.8 is not a new invariant. It is
+So the "something cheap and local" of §10.8 is not a new invariant. It is
 constraint propagation — the closure of the four rules below — and it can be
 stated, implemented, and proven sound without reference to any solver.
 
 ---
 
-## 19.2 Condition 8: cover propagation, stated and proven
+## 11.2 Condition 8: cover propagation, stated and proven
 
 **Setting.** Fix the network. Let `P` be the set of legal placements — every
 3x3 panel and 2x2 accumulator root whose footprint is free of the network and
@@ -116,22 +116,22 @@ panel/accumulator counts. Condition 8 is necessary, full stop.
 Python; with probing, ~0.3 s mean over the seeded dataset. The equivalent
 solver-side check — build the Stage B model and solve with
 `solver.parameters.stop_after_presolve = True` — costs **~30 ms** and is the
-recommended production form (§19.5).
+recommended production form (§11.5).
 
-**Relation to the existing conditions.** Rule (a) at step zero *is* §18.4 (no
-uncoverable tile). Everything past step zero is new: §18.4 is the first
+**Relation to the existing conditions.** Rule (a) at step zero *is* §10.4 (no
+uncoverable tile). Everything past step zero is new: §10.4 is the first
 iteration of a fixpoint the project never ran.
 
 ---
 
-## 19.3 Measurements
+## 11.3 Measurements
 
 All runs 2026-08-25, config
 `config/runs/nauvis_normal_permanent_target8316kw_stage-a.toml`, cell
 (198 panels, 5 substations, 168 accumulators, 10 poles). "Judged" means the
 row reached a CP-SAT solve in its source file — rows the seven cheap
 conditions already refuted are excluded, so these tables measure exactly the
-gap §18.8 named.
+gap §10.8 named.
 
 **Condition 8 against the oracle's verdicts** (MEASURED):
 
@@ -144,7 +144,7 @@ gap §18.8 named.
 
 \* duplicate encounters of the same three packable networks.
 
-The 50 in the first row includes the 2 networks §18.4 already caught (an
+The 50 in the first row includes the 2 networks §10.4 already caught (an
 uncoverable tile is rule (a) at step zero). The three survivors in the explore
 files are the *same three networks* in both files — see below.
 
@@ -173,7 +173,7 @@ class of unpackability that needs search-depth ≥ 2. It is a small class:
 
 ---
 
-## 19.4 What the cascade means, and why static hypotheses kept dying
+## 11.4 What the cascade means, and why static hypotheses kept dying
 
 **Where it seeds.** MEASURED on the seeded dataset: the tiles with one initial
 option sit at fixed board positions — `(11,2)` and `(49,19)` on the packing
@@ -188,7 +188,7 @@ initial low-option census of the original packing network —
 byte-for-byte the profile of refuted single-move neighbours. The difference
 is only in where the forced dominoes *land* a few hundred steps later: on a
 packing network the cascade closes consistently; one tile of network movement
-re-aims it into a wall. This is the honest explanation of §18.6's rigidity —
+re-aims it into a wall. This is the honest explanation of §10.6's rigidity —
 moving any distributor re-times a long forcing chain, and almost every
 re-timing jams. It also explains why every static hypothesis tried
 (free-region sizes, colour capacities, local patterns) were all dead on
@@ -206,7 +206,7 @@ along a seam at spacings 5..9 in a synthetic strip and run (a)–(c).
 
 ---
 
-## 19.5 Using it
+## 11.5 Using it
 
 Condition 8 slots in as the last and strongest acceptance test in
 `exact_conditions`-style filtering, in either form:
@@ -225,13 +225,13 @@ What this buys: the oracle was the pipeline's bottleneck at 20 s per
 candidate. A 30 ms filter that agrees with the oracle on 192 of 195 known
 verdicts — erring only toward *acceptance*, never refusing a packable
 network — turns generate-and-test from hundreds of candidates per hour into
-~10^5. It does **not** repeal §18.5's warning that from-scratch generation has
+~10^5. It does **not** repeal §10.5's warning that from-scratch generation has
 never landed near a packable cluster; it makes testing that hypothesis three
 orders of magnitude cheaper.
 
 ---
 
-## 19.6 Ranked hypotheses still open
+## 11.6 Ranked hypotheses still open
 
 1. **Bounded search closes the residue.** Statement: two-level probing (or a
    conflict budget of a few thousand) refutes the three `(8,46)` survivors,
@@ -254,23 +254,23 @@ orders of magnitude cheaper.
    colouring survives the wrap (50 ≢ 0 mod 3) by treating seam-crossing
    placements as boundary terms. Status: SPECULATIVE and now low value — the
    measured refutations are geometric, not counting-shaped, and the counts
-   don't even participate (§19.3). Cheapest test: compute the mod-3 balance
+   don't even participate (§11.3). Cheapest test: compute the mod-3 balance
    over the three packing solutions' actual panel sets and see whether any
    linear relation holds that a refuted network's *feasible relaxations*
    violate. Expected: nothing.
 
 ---
 
-## 19.7 Refuted in this investigation (do not repeat)
+## 11.7 Refuted in this investigation (do not repeat)
 
 * **Static low-option statistics as a separator.** Initial singleton and
   two-option tile locations and full option-count histograms, packing vs
-  refuted neighbours: indistinguishable. MEASURED, §19.4. Any classifier
+  refuted neighbours: indistinguishable. MEASURED, §11.4. Any classifier
   built on frame-zero placement counts is learning noise.
 * **The colour/count route to the fast INFEASIBLEs.** Dropping
   `fix_panels`/`fix_accumulators` changes no presolve verdict on 89 refuted
   networks. The fast refutations owe nothing to counting arguments, including
-  the colour cut. MEASURED, §19.3.
+  the colour cut. MEASURED, §11.3.
 * **Propagation without the XOR rule.** Rules (a)–(b) alone catch 23 of the
   seeded 89; adding (c) catches 50. The two-option XOR consequences are the
   workhorse, matching the 543 `x and not(x)` applications in the solver log.
@@ -278,7 +278,7 @@ orders of magnitude cheaper.
 * **Depth-1 probing as a complete characterization.** The three `(8,46)`
   networks survive probing at every threshold tried (≤ 3, 4, 5, 6), while the
   oracle refutes them in seconds. Depth 1 is not enough for everything.
-  MEASURED, §19.3.
+  MEASURED, §11.3.
 * (Carried from before, for completeness — measured in earlier sessions:
   free-region size arithmetic, per-colour anchor capacity, and
   assumption-gated infeasibility cores are all dead; see the task record and
